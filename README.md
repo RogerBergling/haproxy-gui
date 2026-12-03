@@ -1,3 +1,5 @@
+> **Live demos and hosted apps:** <https://blog.bergling.net/apps/>
+
 # HAProxy Workbench
 
 **Project facts (2026-11-25):** version **1.4.2** · browser SPA + Python 3 standard-library server · 79 JavaScript tests, 466 checks, smoke test · MIT licensed.

@@ -145,6 +145,130 @@ backend bk
   assert.ok(!analysis.findings.some((entry) => entry.id === 'security-headers-missing'));
 });
 
+test('flags upstream TLS without certificate verification', () => {
+  const config = `global
+defaults
+    mode http
+    timeout connect 5s
+    timeout client 30s
+    timeout server 30s
+frontend fe
+    bind *:443 ssl crt /etc/haproxy/certs/site.pem
+    default_backend bk
+backend bk
+    mode http
+    server app 192.0.2.10:443 ssl check
+`;
+  const analysis = analyzeConfig(parseConfig(config));
+  const finding = analysis.findings.find((entry) => entry.id.startsWith('tls-upstream-no-verify-'));
+  assert.ok(finding);
+  assert.equal(finding.severity, 'warning');
+  assert.match(finding.detail, /not configured/);
+  assert.match(finding.fix, /verify required/);
+
+  const verified = config.replace(
+    'server app 192.0.2.10:443 ssl check',
+    'server app 192.0.2.10:443 ssl check verify required ca-file /etc/haproxy/ca.pem',
+  );
+  const verifiedAnalysis = analyzeConfig(parseConfig(verified));
+  assert.ok(!verifiedAnalysis.findings.some((entry) => entry.id.startsWith('tls-upstream-no-verify-')));
+
+  const inherited = config.replace(
+    '    mode http\n    server app 192.0.2.10:443 ssl check',
+    '    mode http\n    default-server verify required ca-file /etc/haproxy/ca.pem\n    server app 192.0.2.10:443 ssl check',
+  );
+  const inheritedAnalysis = analyzeConfig(parseConfig(inherited));
+  assert.ok(!inheritedAnalysis.findings.some((entry) => entry.id.startsWith('tls-upstream-no-verify-')));
+
+  const inheritedSsl = config.replace(
+    '    mode http\n    server app 192.0.2.10:443 ssl check',
+    '    mode http\n    default-server ssl verify required ca-file /etc/haproxy/ca.pem\n    server app 192.0.2.10:443 check',
+  );
+  const inheritedSslAnalysis = analyzeConfig(parseConfig(inheritedSsl));
+  assert.ok(!inheritedSslAnalysis.findings.some((entry) => entry.id.startsWith('tls-upstream-no-verify-')));
+  assert.ok(!inheritedSslAnalysis.findings.some((entry) => entry.id.startsWith('tls-backend-443-no-ssl-')));
+
+  const inheritedSslUnverified = inheritedSsl.replace(' verify required ca-file /etc/haproxy/ca.pem', '');
+  const inheritedSslUnverifiedAnalysis = analyzeConfig(parseConfig(inheritedSslUnverified));
+  assert.ok(inheritedSslUnverifiedAnalysis.findings.some((entry) => entry.id.startsWith('tls-upstream-no-verify-')));
+
+  const overriddenSsl = inheritedSsl.replace(
+    '    server app 192.0.2.10:443 check',
+    '    server app 192.0.2.10:443 check no-ssl',
+  );
+  const overriddenSslAnalysis = analyzeConfig(parseConfig(overriddenSsl));
+  assert.ok(overriddenSslAnalysis.findings.some((entry) => entry.id.startsWith('tls-backend-443-no-ssl-')));
+  assert.ok(!overriddenSslAnalysis.findings.some((entry) => entry.id.startsWith('tls-upstream-no-verify-')));
+});
+
+test('flags checked backends without an explicit timeout check', () => {
+  const config = `global
+defaults
+    mode http
+    timeout connect 5s
+    timeout client 30s
+    timeout server 30s
+frontend fe
+    bind *:80
+    default_backend bk
+backend bk
+    mode http
+    option httpchk GET /health
+    http-check expect status 200
+    server app 192.0.2.10:8000 check inter 5s fall 3 rise 3
+`;
+  const analysis = analyzeConfig(parseConfig(config));
+  const finding = analysis.findings.find((entry) => entry.id === 'health-check-timeout-missing');
+  assert.ok(finding);
+  assert.match(finding.detail, /bk/);
+  assert.match(finding.detail, /falls back to the check interval/i);
+
+  const explicit = config.replace(
+    '    http-check expect status 200\n',
+    '    http-check expect status 200\n    timeout check 3s\n',
+  );
+  const explicitAnalysis = analyzeConfig(parseConfig(explicit));
+  assert.ok(!explicitAnalysis.findings.some((entry) => entry.id === 'health-check-timeout-missing'));
+
+  const inherited = config.replace(
+    'defaults\n    mode http',
+    'defaults\n    mode http\n    timeout check 3s',
+  );
+  const inheritedAnalysis = analyzeConfig(parseConfig(inherited));
+  assert.ok(!inheritedAnalysis.findings.some((entry) => entry.id === 'health-check-timeout-missing'));
+});
+
+test('honors health checks inherited from default-server', () => {
+  const config = `global
+defaults
+    mode http
+    timeout connect 5s
+    timeout client 30s
+    timeout server 30s
+frontend fe
+    bind *:80
+    default_backend bk
+backend bk
+    mode http
+    default-server check inter 5s fall 3 rise 3
+    server app 192.0.2.10:8000
+`;
+  const analysis = analyzeConfig(parseConfig(config));
+  assert.ok(!analysis.findings.some((entry) => entry.id.startsWith('health-no-check-')));
+  assert.ok(analysis.findings.some((entry) => entry.id === 'health-check-timeout-missing'));
+
+  const explicitTimeout = config.replace('    mode http\n', '    mode http\n    timeout check 3s\n');
+  const timeoutAnalysis = analyzeConfig(parseConfig(explicitTimeout));
+  assert.ok(!timeoutAnalysis.findings.some((entry) => entry.id === 'health-check-timeout-missing'));
+
+  const disabled = config.replace(
+    '    server app 192.0.2.10:8000',
+    '    server app 192.0.2.10:8000 no-check',
+  );
+  const disabledAnalysis = analyzeConfig(parseConfig(disabled));
+  assert.ok(disabledAnalysis.findings.some((entry) => entry.id.startsWith('health-no-check-')));
+});
+
 test('flags duplicate proxy and server names', () => {
   const config = `global
 defaults

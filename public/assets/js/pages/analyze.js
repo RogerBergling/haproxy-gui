@@ -8,6 +8,8 @@ import {
   buildBestPracticeChecklist,
   canFixFinding,
   effectiveHttpCheck,
+  effectiveServerCheck,
+  effectiveServerSsl,
   isBareHttpCheckBackend,
   validateHttpHealthCheckOptions,
 } from '../config/bestpractices.js';
@@ -104,12 +106,12 @@ function fixesHTML(fixes) {
     </label>`).join('');
 }
 
-function httpCheckCandidatesHTML(backends) {
+function httpCheckCandidatesHTML(backends, model) {
   if (backends.length === 0) return '';
   return `
     <div class="section-head fix-heading"><div><span class="eyebrow">HTTP checks</span><h2>Backends that need an explicit health endpoint</h2></div><p>Bare <code>option httpchk</code> sends <code>OPTIONS / HTTP/1.0</code>. Configure a real request before enabling <code>check</code>.</p></div>
     <div class="fix-list">${backends.map((backend) => {
-      const checked = backend.servers.filter((server) => server.flags.has('check')).length;
+      const checked = backend.servers.filter((server) => effectiveServerCheck(backend, server, model.defaults[0])).length;
       const single = backend.servers.length === 1;
       return `<article class="fix-card" data-http-check-card="${esc(backend.name)}">
         <div class="fix-copy">
@@ -251,7 +253,7 @@ export async function renderAnalyze(view, query) {
       <div class="section-head"><div><span class="eyebrow">Review</span><h2>Best-practice checklist</h2></div><p>Pass/fail is based on the parsed configuration. Environment-specific choices such as logging destinations and maxconn sizing remain manual.</p></div>
       ${checklistHTML(checklist)}
 
-      ${httpCheckCandidatesHTML(httpCheckCandidates)}
+      ${httpCheckCandidatesHTML(httpCheckCandidates, model)}
 
       <div class="section-head fix-heading"><div><span class="eyebrow">Implement</span><h2>Opt-in configuration fixes</h2></div><p>These transformations are deterministic and previewed as a diff. Nothing is applied until you approve it.</p></div>
       <div class="fix-list">${fixesHTML(fixes)}</div>
@@ -425,8 +427,8 @@ export async function renderAnalyze(view, query) {
     }
 
     const single = backend.servers.length === 1;
-    const checkedCount = backend.servers.filter((server) => server.flags.has('check')).length;
-    const tlsCount = backend.servers.filter((server) => server.flags.has('ssl')).length;
+    const checkedCount = backend.servers.filter((server) => effectiveServerCheck(backend, server, model.defaults[0])).length;
+    const tlsCount = backend.servers.filter((server) => effectiveServerSsl(backend, server, model.defaults[0])).length;
     const currentHttpchk = effectiveHttpCheck(model, backend);
     const directHttpchk = currentHttpchk && backend.items.includes(currentHttpchk);
     const directTimeout = backend.items.find(
@@ -638,7 +640,7 @@ export async function renderAnalyze(view, query) {
     const singleServerCheck = result.applied.some((item) => item.id === 'server-checks')
       && model.backends.some((backend) => backend.servers.length === 1
         && !isBareHttpCheckBackend(model, backend.name)
-        && backend.servers.some((server) => !server.flags.has('check')));
+        && backend.servers.some((server) => !effectiveServerCheck(backend, server, model.defaults[0])));
     pendingFix = { ...result, proposedModel, proposedAnalysis, appliedFixes, risks, singleServerCheck };
     const preview = view.querySelector('[data-fix-preview]');
     preview.hidden = false;

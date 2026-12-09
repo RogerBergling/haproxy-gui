@@ -56,6 +56,48 @@ export function frontendsMissingSecurityHeaders(model) {
   );
 }
 
+export function effectiveServerSsl(backend, server, defaults) {
+  if (server?.flags?.has('ssl')) return true;
+  if (server?.flags?.has('no-ssl')) return false;
+  let enabled = false;
+  for (const section of [defaults, backend].filter(Boolean)) {
+    for (const item of section.items.filter((entry) => entry.keyword === 'default-server')) {
+      for (const arg of item.args) {
+        if (arg === 'ssl') enabled = true;
+        else if (arg === 'no-ssl') enabled = false;
+      }
+    }
+  }
+  return enabled;
+}
+
+export function effectiveServerCheck(backend, server, defaults) {
+  if (server?.flags?.has('check')) return true;
+  if (server?.flags?.has('no-check')) return false;
+  let enabled = false;
+  for (const section of [defaults, backend].filter(Boolean)) {
+    for (const item of section.items.filter((entry) => entry.keyword === 'default-server')) {
+      for (const arg of item.args) {
+        if (arg === 'check') enabled = true;
+        else if (arg === 'no-check') enabled = false;
+      }
+    }
+  }
+  return enabled;
+}
+
+export function effectiveServerVerify(backend, server, defaults) {
+  if (server?.options?.verify) return String(server.options.verify);
+  let verify = '';
+  for (const section of [defaults, backend].filter(Boolean)) {
+    for (const item of section.items.filter((entry) => entry.keyword === 'default-server')) {
+      const index = item.args.indexOf('verify');
+      if (index >= 0) verify = String(item.args[index + 1] || '');
+    }
+  }
+  return verify;
+}
+
 function globalSection(model) {
   return model.global || model.sections.find((section) => section.type === 'global') || null;
 }
@@ -245,7 +287,7 @@ export function applyServerChecks(text, model) {
   const skipped = [];
   for (const backend of model.backends) {
     const hasUnchecked = backend.items.some(
-      (item) => item.keyword === 'server' && item.server && !item.server.flags.has('check'),
+      (item) => item.keyword === 'server' && item.server && !effectiveServerCheck(backend, item.server, model.defaults[0]),
     );
     if (hasUnchecked && isBareHttpCheck(model, backend)) {
       skipped.push(backend.name);
@@ -253,7 +295,7 @@ export function applyServerChecks(text, model) {
     }
     for (const item of backend.items) {
       if (item.keyword !== 'server' || !item.server) continue;
-      if (item.server.flags.has('check')) continue;
+      if (effectiveServerCheck(backend, item.server, model.defaults[0])) continue;
       const indent = indentOf(model.lines[item.line - 1] || '');
       const raw = `${indent}${rawWithoutComment(item)}`;
       const suffix = item.comment ? ` # ${item.comment}` : '';
@@ -377,7 +419,7 @@ export function applyHttpHealthCheck(text, model, backendName, options = {}) {
   let added = 0;
   for (const item of backend.items) {
     if (item.keyword !== 'server' || !item.server) continue;
-    if (item.server.flags.has('check')) continue;
+    if (effectiveServerCheck(backend, item.server, model.defaults[0])) continue;
     const serverIndent = indentOf(model.lines[item.line - 1] || '');
     const raw = `${serverIndent}${rawWithoutComment(item)}`;
     const suffix = item.comment ? ` # ${item.comment}` : '';
@@ -539,7 +581,7 @@ export const BEST_PRACTICE_FIXES = [
     requiresAcknowledgement: true,
     applies: (model) => model.backends.some((backend) =>
       !isBareHttpCheck(model, backend) &&
-      backend.items.some((item) => item.keyword === 'server' && item.server && !item.server.flags.has('check')),
+      backend.items.some((item) => item.keyword === 'server' && item.server && !effectiveServerCheck(backend, item.server, model.defaults[0])),
     ),
     apply: applyServerChecks,
   },
@@ -672,7 +714,7 @@ export function buildBestPracticeChecklist(model, analysis) {
   const finding = (idPrefix) => analysis.findings.some((entry) => entry.id.startsWith(idPrefix));
   const http = model.frontends.filter((frontend) => frontend.effectiveMode === 'http' && frontend.binds.length > 0);
   const servers = model.backends.flatMap((backend) => backend.servers.map((server) => ({ backend, server })));
-  const allChecked = servers.length === 0 || servers.every(({ server }) => server.flags.has('check'));
+  const allChecked = servers.length === 0 || servers.every(({ backend, server }) => effectiveServerCheck(backend, server, defaults));
   const bareHttpCheck = model.backends.some((backend) =>
     backend.servers.length > 0 && isBareHttpCheck(model, backend),
   );
@@ -700,6 +742,36 @@ export function buildBestPracticeChecklist(model, analysis) {
   );
   const unverifiedCertHeaders = finding('security-client-cert-unverified');
   const securityHeaderFrontends = frontendsMissingSecurityHeaders(model);
+  const checkedBackends = model.backends.filter((backend) =>
+    backend.servers.some((server) => effectiveServerCheck(backend, server, defaults)),
+  );
+  const missingCheckTimeout = checkedBackends.filter((backend) =>
+    !effectiveTimeout(model, backend, 'check'),
+  );
+  const tlsServers = model.backends.flatMap((backend) =>
+    backend.servers
+      .filter((server) => effectiveServerSsl(backend, server, defaults))
+      .map((server) => ({ backend, server })),
+  );
+  const unverifiedTlsServers = tlsServers.filter(({ backend, server }) => {
+    const verify = effectiveServerVerify(backend, server, defaults);
+    return !verify || verify === 'none' || verify === 'optional';
+  });
+  const multiServerBackends = model.backends.filter((backend) => backend.servers.length > 1);
+  const defaultRedispatch = defaults?.items.some((item) =>
+    item.keyword === 'option' && item.value === 'redispatch',
+  );
+  const backendRedispatch = (backend) => {
+    const disabled = backend.items.some((item) =>
+      item.keyword === 'no option' && item.value === 'redispatch',
+    );
+    if (disabled) return false;
+    return Boolean(defaultRedispatch) || backend.items.some((item) =>
+      item.keyword === 'option' && item.value === 'redispatch',
+    );
+  };
+  const missingRedispatch = multiServerBackends.filter((backend) => !backendRedispatch(backend));
+  const hardStopAfter = model.global?.items.find((item) => item.keyword === 'hard-stop-after');
   const check = (id, title, status, detail, action = null) => ({ id, title, status, detail, action });
 
   return [
@@ -761,7 +833,7 @@ export function buildBestPracticeChecklist(model, analysis) {
       servers.length === 0
         ? 'No servers are defined.'
         : !allChecked
-          ? `${servers.filter(({ server }) => !server.flags.has('check')).length} server(s) have no check.`
+          ? `${servers.filter(({ backend, server }) => !effectiveServerCheck(backend, server, defaults)).length} server(s) have no check.`
           : bareHttpCheck
             ? 'Every server has a check, but at least one backend uses a bare `option httpchk`. That sends `OPTIONS /` and can mark a healthy server DOWN. Configure an explicit health endpoint.'
             : 'Every server has a check. Review timing and the check method (TCP vs HTTP health endpoint).',
@@ -770,6 +842,16 @@ export function buildBestPracticeChecklist(model, analysis) {
         : bareHttpCheck
           ? { type: 'http-checks', label: 'Configure HTTP checks' }
           : null,
+    ),
+    check(
+      'health-timeout',
+      'Health checks have an explicit timeout',
+      checkedBackends.length === 0 ? 'n/a' : missingCheckTimeout.length === 0 ? 'pass' : 'warn',
+      checkedBackends.length === 0
+        ? 'No backend uses active health checks.'
+        : missingCheckTimeout.length === 0
+          ? 'Every checked backend has an effective `timeout check`.'
+          : `${missingCheckTimeout.length} checked backend${missingCheckTimeout.length === 1 ? '' : 's'} rely on the implicit check timeout: ${missingCheckTimeout.map((backend) => backend.name).join(', ')}. HAProxy falls back to the check interval, which can mark slow-but-healthy servers DOWN.`,
     ),
     check(
       'logging',
@@ -788,6 +870,24 @@ export function buildBestPracticeChecklist(model, analysis) {
       hasMaxconn
         ? 'A maxconn limit is present. Verify it against file-descriptor and memory limits.'
         : 'No maxconn was found; a spike can exhaust descriptors or memory.',
+    ),
+    check(
+      'reload-drain',
+      'Reload drain time is bounded',
+      hardStopAfter ? 'pass' : 'warn',
+      hardStopAfter
+        ? '`hard-stop-after` is set. Confirm it is longer than the longest legitimate request or tunnel.'
+        : 'No `hard-stop-after` was found. A graceful reload can leave an old worker draining indefinitely if a long-lived connection never finishes. Set a bound above the longest legitimate request/tunnel, or document why unlimited drain is acceptable.',
+    ),
+    check(
+      'redispatch',
+      'Failover retry semantics are deliberate',
+      multiServerBackends.length === 0 ? 'n/a' : missingRedispatch.length === 0 ? 'pass' : 'warn',
+      multiServerBackends.length === 0
+        ? 'No multi-server backend was found.'
+        : missingRedispatch.length === 0
+          ? 'Multi-server backends enable `option redispatch` directly or through defaults.'
+          : `${missingRedispatch.length} multi-server backend${missingRedispatch.length === 1 ? '' : 's'} do not enable \`option redispatch\`: ${missingRedispatch.map((backend) => backend.name).join(', ')}. A retry may stay on the same failed server. Confirm retry semantics, especially for non-idempotent requests.`,
     ),
     check(
       'stats-socket',
@@ -827,6 +927,16 @@ export function buildBestPracticeChecklist(model, analysis) {
       unverifiedCertHeaders
         ? 'Certificate fields are forwarded without `verify required`. Do not trust them as identity.'
         : 'No unverified client-certificate identity forwarding was detected.',
+    ),
+    check(
+      'upstream-tls',
+      'Upstream TLS certificates are verified',
+      tlsServers.length === 0 ? 'n/a' : unverifiedTlsServers.length === 0 ? 'pass' : 'warn',
+      tlsServers.length === 0
+        ? 'No server line uses `ssl`.'
+        : unverifiedTlsServers.length === 0
+          ? 'Every TLS server uses `verify required` directly or through a `default-server` policy.'
+          : `${unverifiedTlsServers.length} TLS server${unverifiedTlsServers.length === 1 ? '' : 's'} do not use \`verify required\`: ${unverifiedTlsServers.map(({ server }) => server.name).join(', ')}. Encryption without verification does not authenticate the upstream.`,
     ),
     check(
       'security-headers',

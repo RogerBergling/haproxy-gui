@@ -125,6 +125,7 @@ const SERVER_VALUES = new Set([
   'rise',
   'port',
   'sni',
+  'verify',
   'verifyhost',
   'ca-file',
   'crt',

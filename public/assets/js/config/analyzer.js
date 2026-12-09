@@ -16,6 +16,9 @@ import {
 } from './parser.js';
 import {
   effectiveHttpCheck,
+  effectiveServerCheck,
+  effectiveServerSsl,
+  effectiveServerVerify,
   frontendsMissingSecurityHeaders,
   isBareHttpCheck,
   missingSecurityHeaders,
@@ -838,7 +841,7 @@ export function analyzeConfig(model, options = {}) {
     }
 
     if (backend.servers.length > 0) {
-      const hasChecks = backend.servers.some((server) => server.flags.has('check'));
+      const hasChecks = backend.servers.some((server) => effectiveServerCheck(backend, server, defaults));
       const hasTcpCheck = backend.items.some((item) => item.keyword === 'option' && item.value === 'tcp-check');
       const httpchk = effectiveHttpCheck(model, backend);
       const hasHttpCheck = Boolean(httpchk);
@@ -879,7 +882,7 @@ export function analyzeConfig(model, options = {}) {
         });
       }
 
-      const unchecked = backend.servers.filter((server) => !server.flags.has('check'));
+      const unchecked = backend.servers.filter((server) => !effectiveServerCheck(backend, server, defaults));
       if (hasChecks && unchecked.length > 0) {
         add({
           id: `health-mixed-checks-${backend.name}`,
@@ -914,7 +917,7 @@ export function analyzeConfig(model, options = {}) {
       }
 
       for (const server of backend.servers) {
-        if (backend.effectiveMode === 'http' && server.port === '443' && !server.flags.has('ssl')) {
+        if (backend.effectiveMode === 'http' && server.port === '443' && !effectiveServerSsl(backend, server, defaults)) {
           add({
             id: `tls-backend-443-no-ssl-${backend.name}-${server.name}`,
             severity: 'recommendation',
@@ -929,11 +932,31 @@ export function analyzeConfig(model, options = {}) {
             weight: 1,
           });
         }
-        if (server.flags.has('check') && backend.effectiveMode === 'http' &&
+        if (effectiveServerCheck(backend, server, defaults) && backend.effectiveMode === 'http' &&
             !backend.items.some((item) => item.keyword === 'option' && ['httpchk', 'tcp-check'].includes(item.value)) &&
             backend.servers.length > 0) {
           // A bare check is valid (TCP connect check). No finding; this branch is
           // deliberately kept to document that behaviour.
+        }
+
+        if (effectiveServerSsl(backend, server, defaults)) {
+          const verify = effectiveServerVerify(backend, server, defaults);
+          if (!verify || verify === 'none' || verify === 'optional') {
+            const policy = verify || 'not configured';
+            add({
+              id: `tls-upstream-no-verify-${backend.name}-${server.name}`,
+              severity: 'warning',
+              category: 'tls',
+              title: `Upstream TLS is not verified for "${server.name}"`,
+              detail: `Server ${server.name} in "${backend.name}" uses \`ssl\`, but its effective certificate verification policy is "${policy}".`,
+              why: '`ssl` encrypts the upstream connection but does not authenticate the server. Without `verify required`, a MITM, wrong service or mis-issued certificate can be accepted silently.',
+              fix: 'Add `verify required ca-file /path/to/ca.pem` on the server line or through a backend `default-server` policy (with `verifyhost` when identity must match), or document why this is a trusted local bridge and make `verify none` explicit.',
+              section: sectionLabel(backend),
+              line: server.line,
+              docs: 'tls',
+              weight: 2,
+            });
+          }
         }
       }
     }
@@ -973,6 +996,27 @@ export function analyzeConfig(model, options = {}) {
         });
       }
     }
+  }
+
+  const checkedBackendsWithoutTimeout = model.backends.filter((backend) =>
+    backend.servers.some((server) => effectiveServerCheck(backend, server, defaults)) &&
+    !effectiveTimeout(model, backend, 'check')
+  );
+  if (checkedBackendsWithoutTimeout.length > 0) {
+    const names = checkedBackendsWithoutTimeout.map((backend) => backend.name);
+    add({
+      id: 'health-check-timeout-missing',
+      severity: 'recommendation',
+      category: 'health',
+      title: 'Health checks have no explicit `timeout check`',
+      detail: `${names.length} backend${names.length === 1 ? '' : 's'} use active checks without an explicit \`timeout check\`: ${names.join(', ')}. HAProxy falls back to the check interval when no timeout is set.`,
+      why: 'A short check interval can become a short check timeout. A slow GC pause, database lock or cold cache can then fail a healthy server and remove capacity or cause an outage.',
+      fix: 'Set `timeout check` above measured health-endpoint latency (commonly 2s–5s) in each backend or in defaults, and review `inter`, `fall` and `rise` together. Measure the endpoint before choosing values.',
+      section: names.length === 1 ? `backend ${names[0]}` : 'multiple backends',
+      line: checkedBackendsWithoutTimeout[0].servers.find((server) => effectiveServerCheck(checkedBackendsWithoutTimeout[0], server, defaults)).line,
+      docs: 'health-checks-safe',
+      weight: 1,
+    });
   }
 
   // Version compatibility --------------------------------------------------

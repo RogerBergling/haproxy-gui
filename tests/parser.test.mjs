@@ -95,6 +95,23 @@ frontend fe
   assert.ok(model.issues.some((issue) => issue.code === 'frontend-no-routing') === false);
 });
 
+test('parses server verify policy as a value', () => {
+  const model = parseConfig(`global
+defaults
+    mode http
+frontend fe
+    bind *:443 ssl crt /etc/haproxy/certs/site.pem
+    default_backend bk
+backend bk
+    server app 192.0.2.10:443 ssl check verify required ca-file /etc/haproxy/ca.pem
+`);
+  const server = model.backends[0].servers[0];
+  assert.equal(server.options.verify, 'required');
+  assert.equal(server.options['ca-file'], '/etc/haproxy/ca.pem');
+  assert.equal(server.flags.has('verify'), false);
+  assert.equal(server.flags.has('required'), false);
+});
+
 test('parses deny_status on http-request deny', () => {
   const model = parseConfig(`global
 defaults

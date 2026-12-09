@@ -300,6 +300,44 @@ test('builds a checklist with explicit environment-specific items', () => {
   assert.equal(statuses.structure, 'pass');
 });
 
+test('checklist flags upstream TLS, check timeouts, reload drain and redispatch', () => {
+  const config = `global
+defaults
+    mode http
+    timeout connect 5s
+    timeout client 30s
+    timeout server 30s
+frontend fe
+    bind *:443 ssl crt /etc/haproxy/certs/site.pem
+    default_backend bk
+backend bk
+    mode http
+    balance roundrobin
+    option httpchk GET /health
+    http-check expect status 200
+    server app1 192.0.2.10:443 ssl check inter 5s fall 3 rise 3
+    server app2 192.0.2.11:443 ssl check inter 5s fall 3 rise 3
+`;
+  const model = parseConfig(config);
+  const checklist = buildBestPracticeChecklist(model, analyzeConfig(model));
+  const statuses = Object.fromEntries(checklist.map((item) => [item.id, item.status]));
+  assert.equal(statuses['upstream-tls'], 'warn');
+  assert.equal(statuses['health-timeout'], 'warn');
+  assert.equal(statuses['reload-drain'], 'warn');
+  assert.equal(statuses.redispatch, 'warn');
+
+  const hardened = config
+    .replace('global\n', 'global\n    hard-stop-after 30m\n')
+    .replace('    mode http\n', '    mode http\n    timeout check 3s\n    option redispatch\n')
+    .replace('    balance roundrobin\n', '    balance roundrobin\n    default-server verify required ca-file /etc/haproxy/ca.pem\n');
+  const hardenedChecklist = buildBestPracticeChecklist(parseConfig(hardened), analyzeConfig(parseConfig(hardened)));
+  const hardenedStatuses = Object.fromEntries(hardenedChecklist.map((item) => [item.id, item.status]));
+  assert.equal(hardenedStatuses['upstream-tls'], 'pass');
+  assert.equal(hardenedStatuses['health-timeout'], 'pass');
+  assert.equal(hardenedStatuses['reload-drain'], 'pass');
+  assert.equal(hardenedStatuses.redispatch, 'pass');
+});
+
 test('guided HTTP check replaces bare option httpchk with an explicit request', () => {
   const config = `global
 defaults

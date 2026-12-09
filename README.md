@@ -2,7 +2,7 @@
 
 # HAProxy Workbench
 
-**Project facts (2026-12-09):** version **1.5.0** · browser SPA + Python 3 standard-library server · 84 JavaScript tests, 467 checks, smoke test · MIT licensed.
+**Project facts (2026-12-09):** version **1.6.0** · browser SPA + Python 3 standard-library server · 89 JavaScript tests, 467 checks, smoke test · MIT licensed.
 
 [![CI](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml)
 
@@ -163,12 +163,14 @@ The analyzer reports errors, warnings and recommendations across:
 - Missing/unbounded timeouts and zero-timeout mistakes
 - TLS minimum versions, ticket policy, weak ciphers and missing certificate sources
 - Client-certificate trust, header injection and forwarded-scheme trust
+- Upstream TLS without `verify required`, including `default-server` inheritance
 - Missing browser security response headers, including HSTS coverage on TLS frontends
+- Health checks without an explicit `timeout check`
 - Health-check options that are inert because `check` is missing
 - Logging, runtime socket permissions, `maxconn`, connection reuse and stick-table expiry
 - HAProxy 3.x blockers: removed syntax, `program`/`mailers`, duplicate names, `enabled` dynamic servers, renamed OCSP tuning, deprecated directives
 
-Each finding has a line number, explanation, why it matters and a concrete recommendation. The **Best practices** tab adds a pass/review/fail checklist plus opt-in, diff-previewed fixes for TLS baseline, missing timeouts, server health checks, browser security response headers, Runtime API hardening and client-IP forwarding.
+Each finding has a line number, explanation, why it matters and a concrete recommendation. The **Best practices** tab adds a pass/review/fail checklist plus opt-in, diff-previewed fixes for TLS baseline, missing timeouts, server health checks, browser security response headers, Runtime API hardening and client-IP forwarding. It also includes advisory checks for an explicit check timeout, upstream TLS verification, reload drain bounds and retry/redispatch semantics.
 
 Findings that have a safe deterministic remediation expose a **Fix this** button directly. Clicking it shows:
 
@@ -470,7 +472,7 @@ The test suite covers:
 - Host/SNI suffix safety, named/inline ACL conditions, failure and 503 paths
 - service placement against both examples, including wildcard hosts, occupied ports and generated-config validation
 - source-ACL generation, IPv4/IPv6 CIDR validation, `/0` rejection, loopback source rewriting and allow/deny simulation
-- best-practice fixes, browser security headers, idempotency and checklist state
+- best-practice fixes, browser security headers, upstream TLS verification, health-check timeout and reload/retry advisories, idempotency and checklist state
 - line diff and edit-anchor behaviour
 
 ### Project layout

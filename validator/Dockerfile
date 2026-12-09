@@ -20,6 +20,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     VALIDATOR_PORT=8090 \
     HAPROXY_BIN=/usr/local/sbin/haproxy
 
+# The official image ends as USER haproxy. Install the small stdlib validator
+# runtime as root, then drop privileges again.
+USER root
 RUN apk add --no-cache python3
 
 WORKDIR /app

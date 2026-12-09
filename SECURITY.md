@@ -6,8 +6,8 @@ HAProxy Workbench is a local-first, browser-only HAProxy configuration tool. The
 
 | Version | Supported |
 |---|---|
-| 1.4.x | Yes |
-| 1.3.x and older | No — upgrade to the latest release |
+| 1.5.x | Yes |
+| 1.4.x and older | No — upgrade to the latest release |
 
 Security fixes are applied to the latest published release. The `latest` image moves with `main`; production deployments should pin a reviewed commit tag or image digest.
 

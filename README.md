@@ -163,11 +163,12 @@ The analyzer reports errors, warnings and recommendations across:
 - Missing/unbounded timeouts and zero-timeout mistakes
 - TLS minimum versions, ticket policy, weak ciphers and missing certificate sources
 - Client-certificate trust, header injection and forwarded-scheme trust
+- Missing browser security response headers, including HSTS coverage on TLS frontends
 - Health-check options that are inert because `check` is missing
 - Logging, runtime socket permissions, `maxconn`, connection reuse and stick-table expiry
 - HAProxy 3.x blockers: removed syntax, `program`/`mailers`, duplicate names, `enabled` dynamic servers, renamed OCSP tuning, deprecated directives
 
-Each finding has a line number, explanation, why it matters and a concrete recommendation. The **Best practices** tab adds a pass/review/fail checklist plus opt-in, diff-previewed fixes for TLS baseline, missing timeouts, server health checks, Runtime API hardening and client-IP forwarding.
+Each finding has a line number, explanation, why it matters and a concrete recommendation. The **Best practices** tab adds a pass/review/fail checklist plus opt-in, diff-previewed fixes for TLS baseline, missing timeouts, server health checks, browser security response headers, Runtime API hardening and client-IP forwarding.
 
 Findings that have a safe deterministic remediation expose a **Fix this** button directly. Clicking it shows:
 
@@ -181,6 +182,8 @@ Findings that have a safe deterministic remediation expose a **Fix this** button
 - an apply step that creates a new local history version
 
 The health-check warning in the examples — “Health-check options are set but no server has `check`” — is fixed by enabling `check inter 5s fall 3 rise 3` only where the configured check is safe. Backends with a bare `option httpchk` are deliberately skipped: HAProxy sends `OPTIONS / HTTP/1.0` by default, and a 401/404/405 response would mark a working server DOWN. Those backends keep the warning and open the **guided HTTP health-check editor**, which asks for an explicit method, path, expected status, Host header, interval, fall/rise and timeout, shows a preview and the exact risks, and requires acknowledgment before saving. Single-server backends show a full-outage warning because a false positive removes the only server. The old version remains available in History. Warnings that require an environment-specific decision (certificate paths, client CA bundles, logging destinations) still show manual guidance rather than making an unsafe change.
+
+The browser-header fix adds only missing `http-response set-header` directives: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, a conservative `Permissions-Policy`, and `Strict-Transport-Security: max-age=31536000` on TLS frontends. HSTS is conditioned on `ssl_fc` when the listener also accepts plaintext. It does not generate a Content-Security-Policy, and it warns that `DENY` can break iframes, HSTS is a long-lived browser commitment, and proxy `set-header` directives can override application headers.
 
 ### See and simulate the routing graph
 
@@ -467,7 +470,7 @@ The test suite covers:
 - Host/SNI suffix safety, named/inline ACL conditions, failure and 503 paths
 - service placement against both examples, including wildcard hosts, occupied ports and generated-config validation
 - source-ACL generation, IPv4/IPv6 CIDR validation, `/0` rejection, loopback source rewriting and allow/deny simulation
-- best-practice fixes, idempotency and checklist state
+- best-practice fixes, browser security headers, idempotency and checklist state
 - line diff and edit-anchor behaviour
 
 ### Project layout
@@ -487,7 +490,7 @@ public/
       analyzer.js              # explainable findings and scoring
       simulate.js              # request/ACL/simulation engine
       wizard.js                # service placement, source ACLs, domain resolution and config proposal
-      bestpractices.js         # opt-in fixes, guided HTTP checks, per-warning fixes and checklist
+      bestpractices.js         # opt-in fixes, security headers, guided HTTP checks, per-warning fixes and checklist
       style.js                 # indentation/comment/section-order detection
       change.js                # append-only dated changelog in generated configs
       diagram.js               # SVG topology

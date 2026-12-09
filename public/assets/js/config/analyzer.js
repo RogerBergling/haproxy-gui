@@ -14,7 +14,12 @@ import {
   isLoopbackHost,
   timeoutToMs,
 } from './parser.js';
-import { effectiveHttpCheck, isBareHttpCheck } from './bestpractices.js';
+import {
+  effectiveHttpCheck,
+  frontendsMissingSecurityHeaders,
+  isBareHttpCheck,
+  missingSecurityHeaders,
+} from './bestpractices.js';
 
 export const SEVERITY_ORDER = { error: 0, warning: 1, recommendation: 2, info: 3 };
 
@@ -689,6 +694,30 @@ export function analyzeConfig(model, options = {}) {
         });
       }
     }
+  }
+
+  const securityHeaderFrontends = frontendsMissingSecurityHeaders(model);
+  if (securityHeaderFrontends.length > 0) {
+    const missingHeaders = [...new Set(
+      securityHeaderFrontends.flatMap((frontend) =>
+        missingSecurityHeaders(frontend).map((header) => header.name),
+      ),
+    )];
+    add({
+      id: 'security-headers-missing',
+      severity: 'recommendation',
+      category: 'security',
+      title: 'HTTP responses lack baseline browser security headers',
+      detail: `${securityHeaderFrontends.length} HTTP frontend${securityHeaderFrontends.length === 1 ? ' does' : 's do'} not set baseline response headers in HAProxy (${securityHeaderFrontends.map((frontend) => frontend.name).join(', ')}). Missing: ${missingHeaders.join(', ')}. The application or an upstream proxy may set them; this analyzer only sees HAProxy directives.`,
+      why: 'These headers reduce MIME-type sniffing, framing/clickjacking, referrer leakage, unnecessary browser features and HTTPS downgrade risk. They do not replace application authorization, a Content-Security-Policy or TLS.',
+      fix: 'Add `http-response set-header` for the missing headers, or confirm the application sets them. Add HSTS only when the host is HTTPS-only; do not add `includeSubDomains` until every subdomain supports HTTPS. Do not copy a generic Content-Security-Policy without testing the application.',
+      section: securityHeaderFrontends.length === 1
+        ? sectionLabel(securityHeaderFrontends[0])
+        : 'multiple frontends',
+      line: securityHeaderFrontends[0].line,
+      docs: 'security',
+      weight: 1,
+    });
   }
 
   // Routing and backends ---------------------------------------------------

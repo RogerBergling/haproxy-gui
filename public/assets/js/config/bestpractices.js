@@ -17,6 +17,45 @@ import { parseConfig, effectiveTimeout } from './parser.js';
 
 const STRONG_MIN = new Set(['TLSv1.2', 'TLSv1.3']);
 
+const BASELINE_SECURITY_HEADERS = [
+  { name: 'X-Content-Type-Options', value: 'nosniff' },
+  { name: 'X-Frame-Options', value: 'DENY' },
+  { name: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { name: 'Permissions-Policy', value: '"camera=(), microphone=(), geolocation=()"' },
+];
+const HSTS_HEADER = { name: 'Strict-Transport-Security', value: '"max-age=31536000"' };
+
+function responseHeaderNames(frontend) {
+  const names = new Set();
+  for (const item of frontend.items) {
+    if (!['http-response', 'http-after-response'].includes(item.keyword)) continue;
+    if (!['set-header', 'add-header'].includes(item.action)) continue;
+    const name = item.actionArgs?.[1];
+    if (name) names.add(String(name).toLowerCase());
+  }
+  return names;
+}
+
+export function requiredSecurityHeaders(frontend) {
+  return frontend.binds.some((bind) => bind.ssl)
+    ? [...BASELINE_SECURITY_HEADERS, HSTS_HEADER]
+    : [...BASELINE_SECURITY_HEADERS];
+}
+
+export function missingSecurityHeaders(frontend) {
+  const present = responseHeaderNames(frontend);
+  return requiredSecurityHeaders(frontend)
+    .filter((header) => !present.has(header.name.toLowerCase()));
+}
+
+export function frontendsMissingSecurityHeaders(model) {
+  return model.frontends.filter((frontend) =>
+    frontend.effectiveMode === 'http' &&
+    frontend.binds.length > 0 &&
+    missingSecurityHeaders(frontend).length > 0
+  );
+}
+
 function globalSection(model) {
   return model.global || model.sections.find((section) => section.type === 'global') || null;
 }
@@ -398,6 +437,32 @@ export function applyForwardfor(text, model) {
   };
 }
 
+export function applySecurityHeaders(text, model) {
+  const frontends = frontendsMissingSecurityHeaders(model);
+  if (frontends.length === 0) return { text, summary: 'Browser security response headers already present.' };
+  const edits = [];
+  let added = 0;
+
+  for (const frontend of frontends) {
+    const missing = missingSecurityHeaders(frontend);
+    if (missing.length === 0) continue;
+    const firstItem = frontend.items[0];
+    const indent = firstItem ? indentOf(model.lines[firstItem.line - 1] || '') : '\t';
+    const hasPlainBind = frontend.binds.some((bind) => !bind.ssl);
+    const lines = missing.map((header) => {
+      const condition = header.name === HSTS_HEADER.name && hasPlainBind ? ' if { ssl_fc }' : '';
+      return `${indent}http-response set-header ${header.name} ${header.value}${condition}`;
+    });
+    edits.push({ type: 'insert', line: routeInsertionLine(frontend), lines });
+    added += lines.length;
+  }
+
+  return {
+    text: ensureTrailingNewline(applyEdits(text, edits)),
+    summary: `Added ${added} browser security response header${added === 1 ? '' : 's'} to ${frontends.length} HTTP frontend${frontends.length === 1 ? '' : 's'}.`,
+  };
+}
+
 export function applyStatsTimeout(text, model) {
   const global = globalSection(model);
   const socket = global?.items.find((item) => item.keyword === 'stats' && item.args[0] === 'socket');
@@ -491,6 +556,18 @@ export const BEST_PRACTICE_FIXES = [
     apply: applyForwardfor,
   },
   {
+    id: 'security-headers',
+    title: 'Add browser security response headers',
+    summary: 'Set MIME-sniffing, clickjacking, referrer and browser-feature protections, plus HSTS on TLS frontends.',
+    detail:
+      'Adds only headers missing from each HTTP frontend: X-Content-Type-Options nosniff, X-Frame-Options DENY, Referrer-Policy strict-origin-when-cross-origin, Permissions-Policy and, on TLS frontends, Strict-Transport-Security max-age=31536000. HSTS is conditional on ssl_fc for listeners that also accept plaintext. This fix deliberately does not add Content-Security-Policy, which is application-specific. `set-header` replaces an application-provided header; coordinate or remove duplicate application values.',
+    risk: 'Medium. X-Frame-Options DENY breaks legitimate iframes, a one-year HSTS policy is a browser commitment and can break HTTP-only hosts or subdomains, and `set-header` can override application headers. Review framing, HTTPS-only status, subdomains and all client behavior before applying. HSTS does not include subdomains in this baseline.',
+    impact: 'Security',
+    requiresAcknowledgement: true,
+    applies: (model) => frontendsMissingSecurityHeaders(model).length > 0,
+    apply: applySecurityHeaders,
+  },
+  {
     id: 'stats-timeout',
     title: 'Bound the Runtime API socket timeout',
     summary: 'Add `stats timeout 30s` beside a configured stats socket.',
@@ -536,6 +613,7 @@ const FINDING_FIX_MAP = [
   },
   { pattern: /^tls-(old-min-version|min-version-missing|tickets-enabled)/, ids: ['tls-baseline'] },
   { pattern: /^routing-no-forwardfor/, ids: ['forwardfor'] },
+  { pattern: /^security-headers-missing/, ids: ['security-headers'] },
   { pattern: /^operations-stats-timeout/, ids: ['stats-timeout'] },
   { pattern: /^security-stats-socket-(mode|world)/, ids: ['stats-socket-permissions'] },
 ];
@@ -621,6 +699,7 @@ export function buildBestPracticeChecklist(model, analysis) {
     backend.items.some((item) => item.keyword === 'http-reuse' && item.args[0] === 'never'),
   );
   const unverifiedCertHeaders = finding('security-client-cert-unverified');
+  const securityHeaderFrontends = frontendsMissingSecurityHeaders(model);
   const check = (id, title, status, detail, action = null) => ({ id, title, status, detail, action });
 
   return [
@@ -748,6 +827,17 @@ export function buildBestPracticeChecklist(model, analysis) {
       unverifiedCertHeaders
         ? 'Certificate fields are forwarded without `verify required`. Do not trust them as identity.'
         : 'No unverified client-certificate identity forwarding was detected.',
+    ),
+    check(
+      'security-headers',
+      'Browser security response headers',
+      http.length === 0 ? 'n/a' : securityHeaderFrontends.length === 0 ? 'pass' : 'warn',
+      http.length === 0
+        ? 'No HTTP frontend with a bind was found.'
+        : securityHeaderFrontends.length === 0
+          ? 'Every HTTP frontend sets the baseline headers in HAProxy; TLS frontends also set HSTS. Confirm the application does not overwrite them.'
+          : `${securityHeaderFrontends.length} HTTP frontend${securityHeaderFrontends.length === 1 ? '' : 's'} do not set the baseline in HAProxy: ${securityHeaderFrontends.map((frontend) => frontend.name).join(', ')}. The application layer may already set them; that is not visible in this config. HSTS is only expected on TLS frontends.`,
+      securityHeaderFrontends.length > 0 ? { type: 'fix', id: 'security-headers', label: 'Add headers' } : null,
     ),
     check(
       'version',

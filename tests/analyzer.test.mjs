@@ -101,6 +101,50 @@ backend bk
   assert.equal(finding.versionImpact, '3.3');
 });
 
+test('flags missing browser security headers without failing the config', () => {
+  const config = `global
+defaults
+    mode http
+    timeout connect 5s
+    timeout client 30s
+    timeout server 30s
+frontend secure
+    bind *:443 ssl crt /etc/haproxy/certs/site.pem
+    default_backend bk
+backend bk
+    server app 192.0.2.10:80 check
+`;
+  const analysis = analyzeConfig(parseConfig(config));
+  const finding = analysis.findings.find((entry) => entry.id === 'security-headers-missing');
+  assert.ok(finding);
+  assert.equal(finding.severity, 'recommendation');
+  assert.match(finding.detail, /X-Content-Type-Options/);
+  assert.match(finding.detail, /Strict-Transport-Security/);
+  assert.equal(analysis.counts.error, 0);
+});
+
+test('does not flag browser security headers when the baseline is present', () => {
+  const config = `global
+defaults
+    mode http
+    timeout connect 5s
+    timeout client 30s
+    timeout server 30s
+frontend secure
+    bind *:443 ssl crt /etc/haproxy/certs/site.pem
+    http-response set-header X-Content-Type-Options nosniff
+    http-response set-header X-Frame-Options DENY
+    http-response set-header Referrer-Policy strict-origin-when-cross-origin
+    http-response set-header Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    http-response set-header Strict-Transport-Security "max-age=31536000"
+    default_backend bk
+backend bk
+    server app 192.0.2.10:80 check
+`;
+  const analysis = analyzeConfig(parseConfig(config));
+  assert.ok(!analysis.findings.some((entry) => entry.id === 'security-headers-missing'));
+});
+
 test('flags duplicate proxy and server names', () => {
   const config = `global
 defaults

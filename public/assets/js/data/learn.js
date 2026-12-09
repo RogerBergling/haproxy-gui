@@ -997,6 +997,47 @@ option forwardfor`,
         ],
       },
       {
+        id: 'response-headers',
+        title: 'Browser security response headers',
+        blocks: [
+          {
+            t: 'p',
+            text: 'TLS protects the connection; response headers shape what the browser is allowed to do with the page. A small baseline reduces MIME sniffing, clickjacking, referrer leakage and unnecessary browser features. Set them at HAProxy only when the proxy owns the policy; otherwise let the application set them and verify the result.',
+          },
+          {
+            t: 'code',
+            label: 'Baseline for a TLS-only frontend',
+            code: `frontend https_front
+    bind *:443 ssl crt /etc/haproxy/certs/site.pem
+    mode http
+
+    http-response set-header X-Content-Type-Options nosniff
+    http-response set-header X-Frame-Options DENY
+    http-response set-header Referrer-Policy strict-origin-when-cross-origin
+    http-response set-header Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    http-response set-header Strict-Transport-Security "max-age=31536000"
+
+    default_backend application_servers`,
+          },
+          {
+            t: 'ul',
+            items: [
+              '`X-Frame-Options: DENY` breaks legitimate iframes. Use `SAMEORIGIN` or a CSP `frame-ancestors` policy when embedding is required.',
+              'HSTS only works over HTTPS and commits the browser for `max-age`. Do not add `includeSubDomains` until every subdomain is HTTPS-only.',
+              '`set-header` replaces an application-provided header. Coordinate ownership instead of emitting duplicate policies.',
+              'Do not copy a generic `Content-Security-Policy`. It is application-specific and can break scripts, styles, APIs and embedded content.',
+              'On a frontend that also accepts plaintext, condition HSTS: `http-response set-header Strict-Transport-Security "max-age=31536000" if { ssl_fc }`.',
+            ],
+          },
+          {
+            t: 'note',
+            tone: 'warn',
+            title: 'Headers are not authorization',
+            text: 'Security headers do not replace authentication, access control, TLS or a WAF. They are defense in depth. A backend source ACL is also not authentication; see the source-ACL limits in the security policy.',
+          },
+        ],
+      },
+      {
         id: 'admin',
         title: 'The runtime socket is a root console',
         blocks: [
@@ -1029,6 +1070,8 @@ option forwardfor`,
               'Client certificates verified before forwarding identity fields.',
               'X-Forwarded-* / identity headers sanitised at the edge.',
               'X-Forwarded-Proto conditional on SSL or a trusted internal path.',
+              'Baseline browser security headers set at the edge or application; HSTS only on HTTPS-only hosts.',
+              'No generic Content-Security-Policy copied without testing the application.',
               'Admin socket mode 660 (or stricter) and a dedicated group.',
               'No plaintext passwords or private keys in the config.',
               'Unknown hosts and SNI rejected explicitly; default backend not accidentally serving the wrong app.',

@@ -54,6 +54,117 @@ test('does not add inherited forwardfor twice in sample B', () => {
   assert.equal(forward.applies(model), false, 'defaults already contains option forwardfor');
 });
 
+test('adds missing browser security headers and HSTS only on TLS frontends', () => {
+  const config = `global
+defaults
+    mode http
+    timeout connect 5s
+    timeout client 30s
+    timeout server 30s
+frontend plain
+    bind *:80
+    default_backend bk
+frontend secure
+    bind *:443 ssl crt /etc/haproxy/certs/site.pem
+    http-response set-header X-Frame-Options SAMEORIGIN
+    default_backend bk
+backend bk
+    server app 192.0.2.10:80 check
+`;
+  const model = parseConfig(config);
+  const fix = BEST_PRACTICE_FIXES.find((entry) => entry.id === 'security-headers');
+  assert.equal(fix.applies(model), true);
+
+  const result = applyBestPracticeFixes(config, ['security-headers']);
+  assert.equal(result.applied.length, 1);
+  assert.match(result.text, /http-response set-header X-Content-Type-Options nosniff/);
+  assert.match(result.text, /http-response set-header Referrer-Policy strict-origin-when-cross-origin/);
+  assert.match(result.text, /http-response set-header Permissions-Policy "camera=\(\), microphone=\(\), geolocation=\(\)"/);
+  assert.match(result.text, /http-response set-header Strict-Transport-Security "max-age=31536000"/);
+  assert.equal((result.text.match(/X-Frame-Options DENY/g) || []).length, 1);
+  assert.equal((result.text.match(/X-Frame-Options SAMEORIGIN/g) || []).length, 1);
+  assert.equal((result.text.match(/Strict-Transport-Security/g) || []).length, 1);
+
+  const proposed = parseConfig(result.text);
+  const headers = (name) => proposed.frontends
+    .find((frontend) => frontend.name === name)
+    .items.filter((item) => item.keyword === 'http-response' && item.action === 'set-header')
+    .map((item) => item.actionArgs[1]);
+  assert.ok(headers('plain').includes('X-Content-Type-Options'));
+  assert.ok(!headers('plain').includes('Strict-Transport-Security'));
+  assert.ok(headers('secure').includes('Strict-Transport-Security'));
+  assert.ok(headers('secure').includes('X-Frame-Options'));
+  assert.equal(proposed.issues.filter((issue) => issue.severity === 'error').length, 0);
+
+  const second = applyBestPracticeFixes(result.text, ['security-headers']);
+  assert.equal(second.applied.length, 0);
+  assert.equal(second.text, result.text);
+});
+
+test('conditions HSTS on mixed HTTP/TLS frontends and offers a checklist fix', () => {
+  const config = `global
+defaults
+    mode http
+    timeout connect 5s
+    timeout client 30s
+    timeout server 30s
+frontend mixed
+    bind *:80
+    bind *:443 ssl crt /etc/haproxy/certs/site.pem
+    default_backend bk
+backend bk
+    server app 192.0.2.10:80 check
+`;
+  const model = parseConfig(config);
+  const checklist = buildBestPracticeChecklist(model, analyzeConfig(model));
+  const item = checklist.find((entry) => entry.id === 'security-headers');
+  assert.ok(item);
+  assert.equal(item.status, 'warn');
+  assert.deepEqual(item.action, { type: 'fix', id: 'security-headers', label: 'Add headers' });
+
+  const result = applyBestPracticeFixes(config, ['security-headers']);
+  assert.match(
+    result.text,
+    /http-response set-header Strict-Transport-Security "max-age=31536000" if \{ ssl_fc \}/,
+  );
+
+  const proposed = parseConfig(result.text);
+  const hsts = proposed.frontends[0].items.find((entry) =>
+    entry.keyword === 'http-response' &&
+    entry.action === 'set-header' &&
+    entry.actionArgs[1] === 'Strict-Transport-Security'
+  );
+  assert.deepEqual(hsts.condition, ['{', 'ssl_fc', '}']);
+});
+
+test('flags missing browser security headers and fixes the finding directly', () => {
+  const config = `global
+defaults
+    mode http
+    timeout connect 5s
+    timeout client 30s
+    timeout server 30s
+frontend secure
+    bind *:443 ssl crt /etc/haproxy/certs/site.pem
+    default_backend bk
+backend bk
+    server app 192.0.2.10:80 check
+`;
+  const model = parseConfig(config);
+  const analysis = analyzeConfig(model);
+  const finding = analysis.findings.find((entry) => entry.id === 'security-headers-missing');
+  assert.ok(finding);
+  assert.equal(finding.severity, 'recommendation');
+  assert.match(finding.detail, /X-Content-Type-Options/);
+  assert.match(finding.detail, /Strict-Transport-Security/);
+  assert.equal(canFixFinding(model, finding), true);
+
+  const fixed = applyFindingFix(config, finding);
+  assert.ok(fixed.applied.some((entry) => entry.id === 'security-headers'));
+  assert.match(fixed.text, /http-response set-header X-Content-Type-Options nosniff/);
+  assert.match(fixed.text, /http-response set-header Strict-Transport-Security "max-age=31536000"/);
+});
+
 test('stamps generated fixes with tool, UTC date/time, action and risk notice', () => {
   const model = parseConfig(sampleA);
   const analysis = analyzeConfig(model);

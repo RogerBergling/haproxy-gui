@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HAProxy Workbench — understand, change and simulate configs</title>
-<meta name="description" content="A local-first HAProxy configuration workbench: import, explain, analyze, visualize, simulate and safely change HAProxy configs. Your configuration never leaves your browser.">
+<meta name="description" content="A local-first HAProxy configuration workbench: import, explain, analyze, visualize, simulate and safely change HAProxy configs. Configuration data stays in your browser unless you explicitly enable AI assist.">
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#070b14" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f4f7fc" media="(prefers-color-scheme: light)">
 <meta property="og:title" content="HAProxy Workbench">
-<meta property="og:description" content="Understand, analyze and simulate HAProxy configs in your browser. No uploads, no accounts, no server-side storage.">
+<meta property="og:description" content="Understand, analyze and simulate HAProxy configs in your browser. No default uploads, accounts or server-side storage.">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1220'/%3E%3Ccircle cx='8' cy='16' r='2.6' fill='%2338bdf8'/%3E%3Ccircle cx='24' cy='8' r='2.2' fill='%2338bdf8'/%3E%3Ccircle cx='24' cy='16' r='2.2' fill='%2334d399'/%3E%3Ccircle cx='24' cy='24' r='2.2' fill='%2338bdf8'/%3E%3Cpath d='M10.5 16h4.5M15 15.2 22 8M15 16h7M15 16.8 22 24' stroke='%2394a3b8' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <script src="/theme.js"></script>
@@ -44,6 +44,7 @@
     <a href="#/topology" data-nav="topology">Topology</a>
     <a href="#/compare" data-nav="compare">Compare</a>
     <a href="#/services" data-nav="services">Add service</a>
+    <a href="#/ai" data-nav="ai" hidden>AI assist</a>
     <a href="#/history" data-nav="history">History</a>
     <a href="#/learn" data-nav="learn">Learn</a>
   </nav>
@@ -81,7 +82,7 @@
       <a href="https://github.com/RogerBergling/haproxy-gui" target="_blank" rel="noopener noreferrer">Source</a>
     </div>
   </div>
-  <p class="footer-privacy"><span class="privacy-dot" aria-hidden="true"></span> Configurations and history stay in this browser. No uploads, accounts, analytics or external requests.</p>
+  <p class="footer-privacy"><span class="privacy-dot" aria-hidden="true"></span> Configurations and history stay in this browser by default. Optional AI assist sends the selected config to the configured provider only after explicit consent. No analytics.</p>
   <p class="footer-dim build-stamp">Version <span data-app-version>dev</span> · build <span data-build-number>local</span> · image <span data-image-tag>local</span> · commit <a data-commit-link><span data-commit>local</span></a> · built <span data-build-date>local build</span> · <time data-live-clock>--:--:--</time> · <a href="/version.json">version.json</a></p>
 </footer>
 

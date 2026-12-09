@@ -63,7 +63,7 @@ export async function renderHome(view) {
           <a class="btn btn-ghost btn-lg" href="${hasConfig ? '#/workbench' : '#/learn'}">${hasConfig ? `${icon('edit')}Open workbench` : `${icon('book')}Learn HAProxy`}</a>
         </div>
         <div class="hero-trust">
-          <span>${icon('lock')}<strong>Nothing is uploaded.</strong> No account, no server storage, no analytics.</span>
+          <span>${icon('lock')}<strong>Nothing is uploaded by default.</strong> No account, no server storage, no analytics. AI is opt-in.</span>
           <a href="#/security">How privacy works →</a>
         </div>
         <div class="hero-stats">
@@ -117,8 +117,8 @@ export async function renderHome(view) {
     <div class="privacy-banner">
       <div class="privacy-banner-icon">${icon('shield')}</div>
       <div>
-        <strong>Your configuration never leaves this browser.</strong>
-        <p>Imports are read with the File API. Parsing, analysis, topology and simulation run locally. History is stored in this browser's localStorage, not on the server. The container is a static file server with no write endpoint.</p>
+        <strong>Your configuration stays in this browser by default.</strong>
+        <p>Imports are read with the File API. Parsing, analysis, topology and simulation run locally. History is stored in this browser's localStorage, not on the server. The default container is a static file server with no write endpoint. Optional AI assist sends the selected config to OpenCode Cloud only after explicit consent.</p>
       </div>
       <a class="btn btn-ghost btn-sm" href="#/security">Read the security model</a>
     </div>
@@ -195,12 +195,12 @@ export async function renderHome(view) {
     <section class="section-block split-block">
       <div>
         <span class="eyebrow">Privacy by architecture</span>
-        <h2>The server has nothing to store</h2>
-        <p class="page-lede">This is not a promise bolted onto a backend. The container serves static files and exposes no API. Parsing, analysis, simulation and history all happen in the browser. There is no database, account system, upload endpoint, analytics script or third-party request.</p>
+        <h2>The default server has nothing to store</h2>
+        <p class="page-lede">This is not a promise bolted onto a backend. The default container serves static files and exposes no configuration API. Parsing, analysis, simulation and history all happen in the browser. There is no database, account system, upload endpoint, analytics script or third-party request. The optional AI companion is separate, disabled by default and consent-gated.</p>
         <div class="link-row"><a class="btn btn-ghost" href="#/security">Security & privacy model ${icon('arrow')}</a><a class="btn btn-ghost" href="https://github.com/RogerBergling/haproxy-gui" target="_blank" rel="noopener noreferrer">Read the source ${icon('external')}</a></div>
       </div>
       <div class="privacy-facts">
-        <div class="fact">${icon('lock')}<div><strong>Browser-only processing</strong><span>File API + ES modules. No configuration bytes are sent to the server.</span></div></div>
+        <div class="fact">${icon('lock')}<div><strong>Browser-only processing by default</strong><span>File API + ES modules. No configuration bytes are sent to the server unless AI assist is explicitly used.</span></div></div>
         <div class="fact">${icon('shield')}<div><strong>Hardened static delivery</strong><span>Strict CSP, no inline scripts, no framing, no external origins, read-only container.</span></div></div>
         <div class="fact">${icon('history')}<div><strong>Local history, your control</strong><span>100 snapshots in localStorage with one-click clear and export.</span></div></div>
       </div>

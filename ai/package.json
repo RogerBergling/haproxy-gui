@@ -1,0 +1,17 @@
+{
+  "name": "haproxy-workbench-ai",
+  "version": "1.7.0",
+  "private": true,
+  "type": "module",
+  "description": "Optional server-side AI companion and HAProxy validator for HAProxy Workbench",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/app.mjs",
+    "ai:setup": "node server/setup-ai.mjs",
+    "hash-password": "node server/hash-password.mjs",
+    "test": "node --test"
+  }
+}

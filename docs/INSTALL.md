@@ -4,7 +4,7 @@ HAProxy Workbench is a **browser-only** HAProxy configuration studio. The contai
 
 Installing the app does **not** connect it to HAProxy. You import a configuration file in the browser, work on it locally, export the result, then validate and deploy it with your own process.
 
-> **No built-in authentication or TLS.** The app is designed for localhost or a trusted private network. If you expose it beyond localhost, put it behind an HTTPS reverse proxy with authentication and access control.
+> **The default static app has no built-in authentication or TLS.** It is designed for localhost or a trusted private network. If you expose it beyond localhost, put it behind an HTTPS reverse proxy with authentication and access control. The optional AI profile adds OneGate + local AI authentication, but still requires HTTPS.
 
 ---
 
@@ -16,9 +16,9 @@ Installing the app does **not** connect it to HAProxy. You import a configuratio
 | Local install | Python 3.10 or newer, standard library only |
 | Browser | A current Chrome, Edge, Firefox or Safari with JavaScript, ES modules, File API and `localStorage` |
 | Architecture | `linux/amd64` or `linux/arm64` images |
-| Network | Outbound access to `ghcr.io` for the first image pull; the app makes no third-party network calls at runtime |
+| Network | Outbound access to `ghcr.io` for the first image pull; the default app makes no third-party network calls. Optional AI assist requires egress to OpenCode. |
 | HAProxy | Not required by the app; use `haproxy -c -f` separately for real validation |
-| Development | Node.js 20+ for JavaScript checks and tests; Docker optional |
+| Development | Node.js 22+ for JavaScript checks, tests and the optional AI companion; Docker optional |
 
 The container does not need a database, account, API key, mounted configuration file or Docker socket.
 
@@ -134,6 +134,33 @@ For a temporary foreground session, replace `-d --name haproxy-workbench` with `
 
 ---
 
+## Optional AI assist
+
+AI is a separate, opt-in profile. It does not run in the static Workbench container and is disabled by default.
+
+```bash
+cp .env.ai.example .env.ai
+npm run ai:setup
+docker compose -f compose.yaml -f compose.ai.yaml up -d --build
+```
+
+The profile adds:
+
+- a Node AI companion on `127.0.0.1:8787`
+- private HAProxy validators for 2.8, 3.0, 3.2, 3.4 and 3.5
+- local AI login plus OneGate `x-onegate-secret`
+- OpenCode GO model discovery and server-side inference
+- consent-gated full-config review, secret redaction and a hard block on private keys
+- AI Q&A, analyzer-assisted verification and real `haproxy -c` validation
+
+The AI and validator images are built locally by the AI Compose file; the main release workflow publishes only the static Workbench image.
+
+OneGate must route `/api/*` to the AI companion, route the rest to the static app, enforce 2FA and inject the shared secret after stripping client-supplied copies.
+
+AI mode sends the selected configuration to OpenCode Cloud after explicit consent. It is a deliberate change to the default browser-only privacy model. Read [AI assist / OpenCode](AI_ASSIST.md) before enabling it.
+
+---
+
 ## Image tags and reproducible updates
 
 Published images:
@@ -238,7 +265,7 @@ Development verification:
 
 ```bash
 python3 scripts/verify.py
-python3 -m py_compile start.py scripts/verify.py scripts/smoke.py
+python3 -m py_compile start.py scripts/verify.py scripts/smoke.py validator/validator.py
 python3 scripts/smoke.py
 node scripts/check-js.mjs
 node --test
@@ -292,6 +319,8 @@ Add Caddy authentication or another access-control layer before exposing it. Cad
 
 No WebSocket upgrade is required. The app uses hash routing, so `/` and the static assets are sufficient. Do not add caching for `version.json` or application assets.
 
+If the optional AI profile is enabled, route `/api/*` to the AI companion on `127.0.0.1:8787`, disable proxy buffering, allow a long read timeout, and have OneGate inject `x-onegate-secret` after 2FA. Do not cache AI responses. See [AI assist / OpenCode](AI_ASSIST.md).
+
 ### Reverse proxy in Docker
 
 If the proxy runs in another container, publish the app only on a private Docker network instead of a host port:
@@ -343,7 +372,8 @@ Generated changes are local proposals. The app does not deploy, reload HAProxy, 
 | Up to 100 snapshots | `localStorage` |
 | Theme/settings | `localStorage` |
 | Analysis, topology, simulation | Browser memory only |
-| Server-side configuration data | None |
+| AI request (opt-in) | AI companion + OpenCode Cloud; prompts/answers not stored by default |
+| Server-side configuration data | None by default; AI sends the selected config only on request |
 | Analytics or telemetry | None |
 
 Important consequences:
@@ -354,6 +384,7 @@ Important consequences:
 - Clearing site data, browser history or application storage deletes the workbench data.
 - The app budgets about 4 MB for history and 512 KB per configuration, but the browser quota is authoritative.
 - If `localStorage` is unavailable or full, the app falls back to memory for the current tab and shows a warning. Export before closing.
+- Optional AI mode sends the selected configuration to OpenCode Cloud after explicit consent. Private key blocks are rejected and obvious secrets are redacted, but internal hostnames, addresses and policy remain visible to the provider.
 
 **Do not paste private keys, passwords or API tokens into a configuration.** Use file references with restricted permissions. Exported configs and history JSON are plaintext infrastructure documents.
 
@@ -404,7 +435,13 @@ docker image rm ghcr.io/rogerbergling/haproxy-gui:latest
 
 Then clear browser-local data in the app via **History → Clear all local data**, or remove site data for the workbench origin in your browser.
 
-There are no server-side volumes or databases to delete.
+If the optional AI profile is running, bring it down with the same Compose files:
+
+```bash
+docker compose -f compose.yaml -f compose.ai.yaml down
+```
+
+Remove `.env.ai`, the local AI password hash, the OneGate secret and the OpenCode key if the deployment is retired or the host is compromised. There are no server-side volumes or configuration databases to delete.
 
 ---
 
@@ -432,12 +469,13 @@ For application errors, include the app version from **Home**, browser name/vers
 
 ## Security notes
 
-- No built-in authentication, accounts or authorization.
+- The default static app has no built-in authentication, accounts or authorization. Optional AI assist requires OneGate 2FA, `x-onegate-secret`, and a local AI-only account.
 - No TLS listener; use an HTTPS reverse proxy.
-- No server-side configuration storage; browser data is readable by anyone with access to that browser profile.
+- By default there is no server-side configuration storage; browser data is readable by anyone with access to that browser profile.
+- Optional AI mode sends the selected full config to OpenCode Cloud after explicit consent. Private key blocks are rejected and obvious secrets are redacted.
 - Do not store secrets in configurations.
 - A backend source allowlist matches HAProxy's immediate peer `src`, not `X-Forwarded-For`; loopback/bridge placements and `/0` catch-alls are rejected by the wizard.
-- The app is not a compiler, deployment tool or WAF. Review changes and run `haproxy -c -f` against the target binary.
+- The app and AI are not compilers, deployment tools or WAFs. Review changes and run `haproxy -c -f` against the target binary.
 
 Read [SECURITY.md](../SECURITY.md) for the threat model and private vulnerability-reporting process.
 

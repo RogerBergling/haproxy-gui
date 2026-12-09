@@ -2,11 +2,11 @@
 
 # HAProxy Workbench
 
-**Project facts (2026-12-09):** version **1.6.0** · browser SPA + Python 3 standard-library server · 89 JavaScript tests, 467 checks, smoke test · MIT licensed.
+**Project facts (2026-12-09):** version **1.7.0** · browser SPA + Python 3 static server + optional Node AI companion · 95 JavaScript tests, 532 checks, smoke test · MIT licensed.
 
 [![CI](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml)
 
-**A local-first HAProxy configuration studio: import, explain, analyze, visualize, simulate and safely change HAProxy configs — without uploading the configuration anywhere.**
+**A local-first HAProxy configuration studio: import, explain, analyze, visualize, simulate and safely change HAProxy configs — configuration data stays in your browser by default.**
 
 [![Publish Docker image](https://github.com/RogerBergling/haproxy-gui/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/RogerBergling/haproxy-gui/actions/workflows/docker-publish.yml)
 
@@ -16,7 +16,9 @@ Import → parse → explain → analyze → visualize → simulate → add a se
                 100-version local history
 ```
 
-The published container is a static file server. All parsing, analysis, topology rendering, request simulation, service planning and version history happen in your browser. There is no account system, database, upload endpoint, analytics script or third-party request. The configuration never leaves the browser.
+The default published container is a static file server. All parsing, analysis, topology rendering, request simulation, service planning and version history happen in your browser. There is no account system, database, upload endpoint, analytics script or third-party request unless the optional AI companion is explicitly enabled.
+
+The optional **AI assist** service adds server-side OpenCode GO inference, deterministic analyzer review and real `haproxy -c` validation for 2.8, 3.0, 3.2, 3.4 and 3.5. It is disabled by default and requires OneGate 2FA plus a local AI-only account.
 
 > **MIT licensed. Use at your own risk.** This is an independent tool, not official HAProxy software. Generated changes are annotated with the tool name, UTC date/time and action. Always review the old/new configuration and validate with `haproxy -c -f` against the exact production binary before deployment. No warranty is provided.
 
@@ -27,7 +29,8 @@ The published container is a static file server. All parsing, analysis, topology
 | Guide | Contents |
 |---|---|
 | [Install, upgrade and operate](docs/INSTALL.md) | Docker Compose, `docker run`, local Python, reverse proxy/TLS, image pinning, backup/restore, uninstall and troubleshooting |
-| [Security policy](SECURITY.md) | Threat model, source-ACL limitations, supported versions and private vulnerability reporting |
+| [AI assist / OpenCode](docs/AI_ASSIST.md) | Optional AI companion, OneGate secret, local AI login, OpenCode GO, consent, redaction and HAProxy validators |
+| [Security policy](SECURITY.md) | Threat model, source-ACL and AI data boundaries, supported versions and private vulnerability reporting |
 | [Privacy and security model](#privacy-and-security-model) | What stays in the browser, what the container does and what it does not protect against |
 | [Development](#development) | Test commands, build metadata and repository layout |
 
@@ -76,7 +79,7 @@ applied before first paint, so there is no theme flash.
 4. Use **Add service** to preview a new HTTPS, HTTP/www or TLS-passthrough service, with an optional backend source-IP allowlist that denies every other request.
 5. Use **Compare** for two files and **History** to compare or restore saved versions.
 
-Everything — parsing, analysis, topology, simulation, history and generated changes — runs in your browser. Nothing is uploaded to the server.
+Everything — parsing, analysis, topology, simulation, history and generated changes — runs in your browser. Nothing is uploaded to the server unless you explicitly enable AI assist and consent to sending the selected config to OpenCode.
 
 ```bash
 # Stop it
@@ -248,6 +251,22 @@ It inspects the running configuration and can place a new HTTPS host behind an e
 - certificate, DNS, port and health-check caveats
 - an explicit apply step that creates a new local version
 
+### Optional AI assist
+
+The AI companion is a separate, opt-in service. It is hidden and inactive unless OneGate authorizes the request and a local AI-only account is unlocked.
+
+- **Ask** questions about the current configuration, with the deterministic analyzer context.
+- **Verify** the config through the shared parser/analyzer, the selected HAProxy binary and an AI review.
+- **Validate** with a real `haproxy -c -f` in a private sandbox.
+- Choose the OpenCode model and the HAProxy version: 2.8, 3.0, 3.2, 3.4 or 3.5.
+- Full config is allowed, but private key blocks are rejected and obvious passwords/tokens are redacted before any provider request.
+- Every Ask/Verify request requires explicit consent. Nothing runs on page load or import.
+- AI output is advisory. It never applies changes; use the existing diff, acknowledgement, local history and validation workflow.
+
+OneGate stays the app-wide 2FA boundary and injects `x-onegate-secret`. A second local AI account protects inference only. The OpenCode key never reaches the browser.
+
+Setup and threat model: **[docs/AI_ASSIST.md](docs/AI_ASSIST.md)**. The optional AI and validator images are built by `compose.ai.yaml`; only the static Workbench image is published to GHCR by the main release workflow.
+
 ### 100-version local history
 
 - Every import, manual save, service generation, best-practice apply and restore creates a local snapshot.
@@ -261,7 +280,7 @@ It inspects the running configuration and can place a new HTTPS host behind an e
 
 ## Privacy and security model
 
-This is the important part. The design is intentionally serverless for configuration data.
+This is the important part. The default design is intentionally serverless for configuration data.
 
 ```text
 Browser tab
@@ -272,22 +291,45 @@ Server / container
   static files + GET /version.json only
 ```
 
-- The container runs a Python stdlib static file server. It has no API, no database, no write path and no configuration storage.
+Optional AI profile:
+
+```text
+Browser ── /api/* ── OneGate 2FA + x-onegate-secret ── AI companion
+                                                          ├── OpenCode GO
+                                                          └── private haproxy -c validators
+```
+
+- The default container runs a Python stdlib static file server. It has no API, no database, no write path and no configuration storage.
 - Imported configs are read by the browser and serialized into `localStorage` only.
-- The only same-origin fetch is `/version.json`, used for version, image tag, commit and build date. If it fails, the app shows `dev`.
-- No external fonts, CDNs, analytics, crash reporting or network calls.
+- The only default same-origin fetch is `/version.json`, used for version, image tag, commit and build date. If it fails, the app shows `dev`.
+- No external fonts, CDNs, analytics, crash reporting or network calls by default.
 - Strict CSP, `frame-ancestors 'none'`, `no-referrer`, `nosniff`, COOP/CORP and no-store caching.
 - The Docker image runs as a non-root user, read-only, with all capabilities dropped and `no-new-privileges` in the included Compose file.
 - User-controlled configuration text is escaped before rendering and is never evaluated as code.
 
+### Optional AI mode changes the boundary
+
+The AI companion is disabled by default. When enabled:
+
+- The browser sends the current full configuration to the AI companion only after the local AI account login and an explicit per-request consent.
+- Private key blocks are rejected. Obvious passwords, bearer tokens, cookies and configured secrets are redacted before the provider request.
+- The AI companion calls OpenCode GO with a server-side key. That key never reaches the browser.
+- OneGate 2FA and the `x-onegate-secret` header are required, and a second local AI-only password gate protects inference.
+- The deterministic analyzer and the selected real HAProxy binary remain authoritative. AI output is advisory and is never auto-applied.
+- AI prompts and answers are not stored by default. AI mode is still a data transfer to OpenCode Cloud; review the provider's data policy.
+- The private validators run one HAProxy version each (2.8, 3.0, 3.2, 3.4, 3.5) with no network, a read-only filesystem and a bounded timeout.
+
+See **[docs/AI_ASSIST.md](docs/AI_ASSIST.md)**.
+
 ### What it does **not** protect against
 
-- **The app has no built-in authentication or authorization.** Anyone who can reach the listener can load the application. Keep it bound to localhost or put an authenticated HTTPS reverse proxy in front of it.
+- **The static app has no built-in authentication or authorization.** Anyone who can reach the static listener can load it. Keep it bound to localhost or put an authenticated HTTPS reverse proxy in front of it. AI additionally requires OneGate and the local AI account.
 - Anyone with access to this browser profile/device can read `localStorage`, including configs, internal hostnames, IPs and history.
 - A malicious browser extension or compromised device can read page data.
-- Private keys, passwords or API tokens pasted into a config are exposed to the browser profile and any exported file. **Do not put secrets in a config.** Reference files with restricted permissions instead.
+- Private keys, passwords or API tokens pasted into a config are exposed to the browser profile, any exported file, and the AI provider if AI consent is given. **Do not put secrets in a config.** Private key blocks are rejected by the AI companion, but they are still exposed in the browser.
 - The server operator can serve modified JavaScript. Use a trusted deployment or self-host from source.
 - Exported configs and history JSON are plaintext infrastructure documents. Store them securely.
+- AI answers can be wrong or hallucinate HAProxy directives. Real validation and human review remain mandatory.
 
 Read the full model in the app at **Security & privacy** (`#/security`) or in [the security page source](public/assets/js/pages/security.js).
 
@@ -338,6 +380,18 @@ curl -s http://localhost:8004/version.json | python3 -m json.tool
 ```
 
 If the first pull fails with an authentication error, the GHCR package is still private. Make it public once in **GitHub → Packages → haproxy-gui → Package settings → Change visibility → Public**, or authenticate the host with `docker login ghcr.io`.
+
+### Optional AI assist
+
+```bash
+cp .env.ai.example .env.ai
+npm run ai:setup
+docker compose -f compose.yaml -f compose.ai.yaml up -d --build
+```
+
+OneGate routes `/api/*` to `127.0.0.1:8787` and injects `x-onegate-secret` after 2FA. The AI UI stays hidden until the companion is enabled and reachable. The OpenCode key and local AI password remain server-side.
+
+See **[docs/AI_ASSIST.md](docs/AI_ASSIST.md)** for the full setup, data boundary and validator model.
 
 ### Image tags and pinning
 
@@ -440,6 +494,8 @@ Version data was reviewed **2026-11-01**. Always check the latest patch level an
 - **Not a deployment tool.** It does not SSH, reload, call the Runtime API or push to a server.
 - **Simulation is a model.** It supports a documented ACL subset (Host/SNI/path/method/source/SSL state), assumes HTTP/1.1 semantics, does not resolve DNS or inspect certificates, and does not simulate health-check timers. Unsupported expressions are reported.
 - **Source ACLs are backend network policy, not authentication or an edge firewall.** The generated `src` ACL matches the immediate peer address and runs after routing. Do not treat it as user identity, and do not expect `X-Forwarded-For` to influence it. Loopback and bridge placements are rejected for source ACLs.
+- **AI is not a compiler or authority.** AI assist combines the deterministic analyzer, a selected real `haproxy -c` run and an external model. The model can hallucinate directives or misread version behavior. Never apply its output without review and real validation.
+- **AI mode is a data transfer.** The selected config, with detected secrets redacted and private key blocks rejected, is sent to OpenCode Cloud only after explicit consent. The default browser-only guarantee does not apply while AI is in use.
 - **Certificate/DNS/network truth is external.** The wizard can validate structure, not whether a cert covers a hostname, DNS points to the proxy or a firewall allows a port.
 - **History is local.** Clearing browser data deletes it. Export if it matters.
 - **No secrets.** Do not paste private keys, passwords or tokens.
@@ -451,17 +507,17 @@ Version data was reviewed **2026-11-01**. Always check the latest patch level an
 ### Requirements
 
 - Python 3.10+ for the static server and smoke tests
-- Node.js 20+ for JavaScript syntax checks and unit tests
-- Docker (optional) for image builds
+- Node.js 22+ for JavaScript syntax checks, unit tests and the optional AI companion
+- Docker (optional) for image builds and the AI/validator profile
 
 ### Commands
 
 ```bash
 python3 scripts/verify.py       # repository, imports, docs, headers, packaging
-python3 -m py_compile start.py scripts/verify.py scripts/smoke.py
+python3 -m py_compile start.py scripts/verify.py scripts/smoke.py validator/validator.py
 python3 scripts/smoke.py        # starts the real server and checks HTTP behaviour
-node scripts/check-js.mjs       # node --check every module
-node --test                     # parser/analyzer/simulator/wizard/diff tests
+node scripts/check-js.mjs       # node --check every module, including ai/
+node --test                     # parser/analyzer/simulator/wizard/AI/validator tests
 ```
 
 The test suite covers:
@@ -473,6 +529,7 @@ The test suite covers:
 - service placement against both examples, including wildcard hosts, occupied ports and generated-config validation
 - source-ACL generation, IPv4/IPv6 CIDR validation, `/0` rejection, loopback source rewriting and allow/deny simulation
 - best-practice fixes, browser security headers, upstream TLS verification, health-check timeout and reload/retry advisories, idempotency and checklist state
+- AI prompt redaction, OneGate/local-AI config, server-side analyzer integration and private validator execution
 - line diff and edit-anchor behaviour
 
 ### Project layout
@@ -484,6 +541,7 @@ public/
   assets/css/app.css
   assets/js/
     app.js                     # hash router, theme, shell
+    ai.js                      # optional AI API client and nav availability
     storage.js                 # localStorage current config + 100 snapshots
     version.js                 # /version.json loader and live clock
     ui.js                      # escaping, dialogs, diff renderer, toast, import
@@ -506,10 +564,14 @@ public/
       glossary.js              # 58 terms
       versions.js              # branch and upgrade guidance
     pages/                     # home, workbench, analyze, topology, compare,
-                               # services, history, learn, versions, glossary, security
-docs/                          # installation/operations guide and screenshots
+                               # services, ai, history, learn, versions, glossary, security
+ai/                            # optional Node AI companion (OpenCode GO, local login, analyzer, prompts)
+validator/                     # private HAProxy 2.8/3.0/3.2/3.4/3.5 validator service
+docs/                          # installation, AI and operations guides plus screenshots
 scripts/                       # verification and smoke tests
 tests/                         # Node test runner suites
+.env.ai.example                # AI companion example environment
+compose.ai.yaml                # optional AI + validator Compose profile
 SECURITY.md                    # threat model and private vulnerability reporting
 .github/workflows/             # CI + multi-arch GHCR publishing
 ```

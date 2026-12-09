@@ -1,4 +1,5 @@
 import { applyBuildInfo, loadBuildInfo } from './version.js';
+import { syncAiNav } from './ai.js';
 import { getSettings, saveSettings } from './storage.js';
 import { icon } from './ui.js';
 import { CURRENT_KEY, HISTORY_KEY, SETTINGS_KEY } from './storage.js';
@@ -15,6 +16,7 @@ const TITLES = {
   topology: 'Topology & simulation · HAProxy Workbench',
   compare: 'Compare files · HAProxy Workbench',
   services: 'Add service · HAProxy Workbench',
+  ai: 'AI assist · HAProxy Workbench',
   history: 'History · HAProxy Workbench',
   learn: 'Learn · HAProxy Workbench',
   versions: 'HAProxy versions · HAProxy Workbench',
@@ -41,6 +43,7 @@ function setNav(page) {
     topology: 'topology',
     compare: 'compare',
     services: 'services',
+    ai: 'ai',
     history: 'history',
     learn: 'learn',
     versions: 'learn',
@@ -81,6 +84,10 @@ async function loadPage(page, param, query) {
     case 'services': {
       const { renderServices } = await import('./pages/services.js');
       return renderServices(view, query);
+    }
+    case 'ai': {
+      const { renderAi } = await import('./pages/ai.js');
+      return renderAi(view, query);
     }
     case 'history': {
       const { renderHistory } = await import('./pages/history.js');
@@ -184,6 +191,7 @@ async function render() {
   }
 
   view.focus({ preventScroll: true });
+  syncAiNav().catch(() => {});
 }
 
 function applyTheme(theme) {

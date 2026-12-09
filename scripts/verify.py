@@ -82,6 +82,22 @@ def main() -> int:
         ".dockerignore",
         "start.py",
         "docs/INSTALL.md",
+        "docs/AI_ASSIST.md",
+        ".env.ai.example",
+        "compose.ai.yaml",
+        "ai/Dockerfile",
+        "ai/package.json",
+        "ai/server/app.mjs",
+        "ai/server/analysis.mjs",
+        "ai/server/auth.mjs",
+        "ai/server/config.mjs",
+        "ai/server/opencode.mjs",
+        "ai/server/prompt.mjs",
+        "ai/server/setup-ai.mjs",
+        "ai/server/hash-password.mjs",
+        "ai/server/validator.mjs",
+        "validator/Dockerfile",
+        "validator/validator.py",
         "public/index.html",
         "public/LICENSE.txt",
         "public/version.json",
@@ -119,17 +135,22 @@ def main() -> int:
     index = read(PUBLIC / "index.html")
     readme = read(ROOT / "README.md")
     check("docs/INSTALL.md" in readme, "README must link to the installation guide")
+    check("docs/AI_ASSIST.md" in readme, "README must link to the AI assist guide")
     check("SECURITY.md" in readme, "README must link to the security policy")
     install_guide = read(ROOT / "docs" / "INSTALL.md")
     for heading in ("## Requirements", "## Quick install", "## Backup and restore", "## Troubleshooting"):
         check(heading in install_guide, f"docs/INSTALL.md is missing section: {heading}")
+    ai_guide = read(ROOT / "docs" / "AI_ASSIST.md")
+    for heading in ("## OneGate contract", "## OpenCode GO", "## Consent and redaction", "## HAProxy validator", "## Environment"):
+        check(heading in ai_guide, f"docs/AI_ASSIST.md is missing section: {heading}")
     security_policy = read(ROOT / "SECURITY.md")
     check("security/advisories/new" in security_policy, "SECURITY.md must explain private vulnerability reporting")
     check("Source allowlist limitations" in security_policy, "SECURITY.md must document source-ACL limits")
+    check("AI assist" in security_policy, "SECURITY.md must document the optional AI data boundary")
 
     # Local documentation links must resolve. External URLs and anchors are
     # left to the host and the Markdown renderer.
-    for document in (ROOT / "README.md", ROOT / "docs" / "INSTALL.md", ROOT / "SECURITY.md"):
+    for document in (ROOT / "README.md", ROOT / "docs" / "INSTALL.md", ROOT / "docs" / "AI_ASSIST.md", ROOT / "SECURITY.md"):
         content = read(document)
         for target in re.findall(r"\[[^\]]*\]\(([^)]+)\)", content):
             if target.startswith(("http://", "https://", "mailto:", "#")):

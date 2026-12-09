@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const root = process.cwd();
-const roots = ['public/assets/js', 'scripts', 'tests'];
+const roots = ['public/assets/js', 'ai', 'scripts', 'tests'];
 
 async function walk(directory, output = []) {
   for (const entry of await readdir(directory)) {

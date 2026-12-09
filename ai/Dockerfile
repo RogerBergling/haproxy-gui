@@ -1,0 +1,35 @@
+# syntax=docker/dockerfile:1.7
+
+# Optional server-side AI companion. The static Workbench remains usable
+# without this container. OneGate 2FA and the x-onegate-secret header are both
+# required before the local AI account can be used.
+FROM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
+
+LABEL org.opencontainers.image.title="HAProxy Workbench AI companion" \
+      org.opencontainers.image.description="Server-side OpenCode companion and HAProxy analyzer for HAProxy Workbench" \
+      org.opencontainers.image.source="https://github.com/RogerBergling/haproxy-gui" \
+      org.opencontainers.image.version="1.7.0" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.vendor="Roger Bergling"
+
+WORKDIR /app
+ENV NODE_ENV=production \
+    AI_HOST=0.0.0.0 \
+    AI_PORT=8787
+
+USER root
+RUN apk upgrade --no-cache
+
+COPY package.json /app/package.json
+COPY ai/package.json /app/ai/package.json
+COPY ai/server /app/ai/server
+COPY public/assets/js/config /app/public/assets/js/config
+
+USER node
+
+EXPOSE 8787
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
+CMD ["node", "/app/ai/server/app.mjs"]

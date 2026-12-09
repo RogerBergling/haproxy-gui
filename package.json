@@ -1,6 +1,6 @@
 {
   "name": "haproxy-workbench",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -9,7 +9,10 @@
     "start": "python3 start.py",
     "test": "node --test",
     "check": "node scripts/check-js.mjs",
-    "verify": "python3 scripts/verify.py"
+    "verify": "python3 scripts/verify.py",
+    "ai:start": "node ai/server/app.mjs",
+    "ai:setup": "node ai/server/setup-ai.mjs",
+    "ai:hash-password": "node ai/server/hash-password.mjs"
   },
   "engines": {
     "node": ">=20"

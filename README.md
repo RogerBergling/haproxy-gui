@@ -2,7 +2,7 @@
 
 # HAProxy Workbench
 
-**Project facts (2026-11-25):** version **1.4.2** · browser SPA + Python 3 standard-library server · 79 JavaScript tests, 466 checks, smoke test · MIT licensed.
+**Project facts (2026-12-09):** version **1.5.0** · browser SPA + Python 3 standard-library server · 84 JavaScript tests, 467 checks, smoke test · MIT licensed.
 
 [![CI](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml)
 
@@ -103,8 +103,8 @@ Want the full feature tour first? [See what it does](#what-it-does) or jump to t
 
 The `home.png` capture in this repository shows the health-check fix dialog
 rather than the home screen, so it is labelled accordingly. `home-light.png`
-shows the current 1.4.2 home page. Regenerate the dark home capture when a
-browser is available.
+shows the 1.4.2 home page. Regenerate the dark home capture when a browser is
+available.
 
 | Workbench | Analysis |
 |---|---|

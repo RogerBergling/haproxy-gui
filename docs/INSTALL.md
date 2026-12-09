@@ -69,6 +69,36 @@ docker compose up -d --force-recreate
 
 Open `http://localhost:9000`. The browser origin changes, so existing `localStorage` history will not be visible at the new port.
 
+### First-visit theme
+
+`APP_THEME` sets the default theme for a visitor who has not chosen one yet. The theme toggle saves a per-browser choice that overrides the default.
+
+| Value | Behavior |
+|---|---|
+| `dark` | Dark theme (default) |
+| `light` | Light theme |
+| `system` | Follow the browser/OS `prefers-color-scheme` |
+
+For Compose, create a `.env` file next to `compose.yaml` (the repository includes [`.env.example`](../.env.example)):
+
+```bash
+APP_THEME=light
+```
+
+Then recreate the container:
+
+```bash
+docker compose up -d --force-recreate
+```
+
+For `docker run`, pass `-e APP_THEME=light`. For a local run:
+
+```bash
+APP_THEME=light python3 start.py
+```
+
+An invalid value falls back to `dark`. The server serves `/theme.js` so the configured theme is applied before first paint.
+
 ### Expose it to other devices
 
 Changing the bind to `0.0.0.0:8004:8080` exposes the unauthenticated app to the network. Prefer a reverse proxy with HTTPS and authentication. See [Reverse proxy and HTTPS](#reverse-proxy-and-https).

@@ -510,6 +510,7 @@ Remove `.env`, the local AI password hash, the OneGate secret and the OpenCode k
 | Reverse proxy returns 502 | Wrong upstream or container network | Use `127.0.0.1:8004` for a host proxy or the service name and port `8080` in Docker |
 | AI nav is hidden | `/api/ai/status` failed, AI is disabled, or the Workbench proxy is missing | Open `#/ai`; check `docker logs haproxy-workbench-ai` and `AI_ENABLED` |
 | `502 AI companion is unavailable` | AI container is not running or `AI_UPSTREAM_URL` is wrong | Run `docker compose ps`, check `AI_UPSTREAM_URL`, recreate the Workbench |
+| `AI companion is not configured` | Workbench container has no `AI_UPSTREAM_URL` | Use the current `compose.yaml`, or set `AI_UPSTREAM_URL=http://haproxy-workbench-ai:8787`, then recreate |
 | OneGate returns 403 on `/api/*` | `x-onegate-secret` is missing or wrong | Inject the header at OneGate; point OneGate only at the Workbench |
 | `exec format error` | Image architecture does not match the host | Use the multi-arch image and check the platform |
 | HAProxy rejects generated config | This tool is not `haproxy -c` | Validate with the exact HAProxy binary and branch |

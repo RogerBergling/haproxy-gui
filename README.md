@@ -444,6 +444,8 @@ unset AI_PASSWORD
 
 `docker compose pull` fetches the static, AI and validator images. `docker compose up -d` starts all services; the AI companion stays idle until `AI_ENABLED=true`. For static-only, use `docker compose up -d haproxy-workbench`. To build the AI/validator images locally instead of pulling, use `docker compose up -d --build`.
 
+If the AI page says **“AI companion is not configured”**, the Workbench container is missing `AI_UPSTREAM_URL`. Update `compose.yaml` and recreate the Workbench; the expected value is `http://haproxy-workbench-ai:8787`.
+
 The optional `./scripts/ai-setup-docker.sh` performs the same steps interactively and writes `.env` with mode `0600`. It reuses the running **`haproxy-workbench-ai`** container, the built AI image, or the published AI image when available, then falls back to a disposable Node container. It does not use the static `haproxy-workbench`/`haproxy-gui` container, which has no Node.
 
 OneGate points at the Workbench only and injects `x-onegate-secret` after 2FA. The Workbench proxies `/api/*` to the AI companion internally, so OneGate needs a single upstream. The AI UI stays hidden until the companion is enabled and reachable. The OpenCode key and local AI password remain server-side.

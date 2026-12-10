@@ -428,6 +428,10 @@ page remain hidden. The static Workbench continues to work normally.
   was not stripped. The Workbench proxy forwards the header to the AI companion.
 - **`502 AI companion is unavailable`** — the AI container is not running, or
   `AI_UPSTREAM_URL` does not point at `http://haproxy-workbench-ai:8787`.
+- **`AI companion is not configured`** — the Workbench container is missing
+  `AI_UPSTREAM_URL`. Use the current `compose.yaml`, or set
+  `AI_UPSTREAM_URL=http://haproxy-workbench-ai:8787` in its environment and
+  recreate the Workbench container.
 - **`404` on `/api/ai/status`** — the Workbench image is older than the proxy
   change. Pull the current `haproxy-gui` image and recreate the container.
 - **Local AI login fails** — regenerate the hash with the running AI container

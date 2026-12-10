@@ -117,6 +117,7 @@ def main() -> int:
         "public/assets/js/data/glossary.js",
         "public/assets/js/data/versions.js",
         "scripts/smoke.py",
+        "scripts/ai-setup-docker.sh",
         "scripts/check-js.mjs",
         ".github/workflows/ci.yml",
         ".github/workflows/docker-publish.yml",

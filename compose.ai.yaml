@@ -3,7 +3,7 @@ name: haproxy-workbench
 # Optional AI profile for HAProxy Workbench.
 #
 #   cp .env.ai.example .env.ai
-#   npm run ai:setup
+#   ./scripts/ai-setup-docker.sh
 #   docker compose -f compose.yaml -f compose.ai.yaml up -d --build
 #
 # OneGate remains the public 2FA front door and must route:

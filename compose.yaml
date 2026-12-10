@@ -15,7 +15,7 @@ name: haproxy-workbench
 #
 # Optional AI assist is a separate profile; the static app remains unchanged:
 #   cp .env.ai.example .env.ai
-#   npm run ai:setup
+#   ./scripts/ai-setup-docker.sh
 #   docker compose -f compose.yaml -f compose.ai.yaml up -d --build
 # See docs/AI_ASSIST.md and .env.ai.example.
 

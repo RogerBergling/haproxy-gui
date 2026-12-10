@@ -140,7 +140,7 @@ AI is a separate, opt-in profile. It does not run in the static Workbench contai
 
 ```bash
 cp .env.ai.example .env.ai
-npm run ai:setup
+./scripts/ai-setup-docker.sh
 docker compose -f compose.yaml -f compose.ai.yaml up -d --build
 ```
 

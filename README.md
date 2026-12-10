@@ -2,7 +2,7 @@
 
 # HAProxy Workbench
 
-**Project facts (2026-12-09):** version **1.7.0** · browser SPA + Python 3 static server + optional Node AI companion · 95 JavaScript tests, 532 checks, smoke test · MIT licensed.
+**Project facts (2026-12-09):** version **1.7.0** · browser SPA + Python 3 static server + optional Node AI companion · 95 JavaScript tests, 533 checks, smoke test · MIT licensed.
 
 [![CI](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml)
 
@@ -385,7 +385,7 @@ If the first pull fails with an authentication error, the GHCR package is still 
 
 ```bash
 cp .env.ai.example .env.ai
-npm run ai:setup
+./scripts/ai-setup-docker.sh
 docker compose -f compose.yaml -f compose.ai.yaml up -d --build
 ```
 
@@ -568,7 +568,7 @@ public/
 ai/                            # optional Node AI companion (OpenCode GO, local login, analyzer, prompts)
 validator/                     # private HAProxy 2.8/3.0/3.2/3.4/3.5 validator service
 docs/                          # installation, AI and operations guides plus screenshots
-scripts/                       # verification and smoke tests
+scripts/                       # AI setup, verification and smoke tests
 tests/                         # Node test runner suites
 .env.ai.example                # AI companion example environment
 compose.ai.yaml                # optional AI + validator Compose profile

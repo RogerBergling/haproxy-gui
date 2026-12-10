@@ -262,7 +262,12 @@ AI mode changes the default privacy boundary. The UI makes that explicit.
   with `[redacted]`.
 - The full configuration is allowed otherwise.
 - No prompt or answer is stored by the AI companion by default.
-- The AI output is rendered as text, never HTML.
+- The AI output is escaped before rendering; only generated line-reference buttons are added.
+
+The AI page also shows the saved configuration with line numbers. Validator
+references such as `haproxy.cfg:50` and AI references such as `line 50` are
+clickable and scroll the config panel to that line, so the request and answer
+stay on the same page.
 
 The model receives:
 

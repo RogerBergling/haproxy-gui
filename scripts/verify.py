@@ -274,6 +274,11 @@ def main() -> int:
     check("validator.stubbedFiles" in ai_prompt, "AI prompt must explain stubbed external files")
     ai_page = read(PUBLIC / "assets" / "js" / "pages" / "ai.js")
     check("stubbedFiles" in ai_page, "AI page must show stubbed external files")
+    check("ai-config-panel" in ai_page, "AI page must show the current configuration")
+    check("data-ai-code" in ai_page, "AI page must render a line-numbered config panel")
+    check("data-ai-line" in ai_page, "AI page must link line references to the config panel")
+    ai_css = read(PUBLIC / "assets" / "css" / "app.css")
+    check("ai-code-line" in ai_css, "AI config panel must have line styles")
 
     publish = read(ROOT / ".github/workflows/docker-publish.yml")
     check("ghcr.io" in publish, "publish workflow must target GHCR")

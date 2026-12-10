@@ -1,6 +1,6 @@
 {
   "name": "haproxy-workbench-ai",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "private": true,
   "type": "module",
   "description": "Optional server-side AI companion and HAProxy validator for HAProxy Workbench",

@@ -2,7 +2,7 @@
 
 # HAProxy Workbench
 
-**Project facts (2026-12-10):** version **1.9.0** · browser SPA + Python 3 static server + optional Node AI companion · 95 JavaScript tests, 558 checks, smoke test · MIT licensed.
+**Project facts (2026-12-10):** version **1.10.0** · browser SPA + Python 3 static server + optional Node AI companion · 97 JavaScript tests, 562 checks, smoke test · MIT licensed.
 
 [![CI](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml)
 
@@ -259,6 +259,7 @@ The AI companion is a separate, opt-in service. It is hidden and inactive unless
 - **Ask** questions about the current configuration, with the deterministic analyzer context.
 - **Verify** the config through the shared parser/analyzer, the selected HAProxy binary and an AI review.
 - **Validate** with a real `haproxy -c -f` in a private sandbox.
+- The AI page shows the saved configuration with line numbers. Validator `haproxy.cfg:NN` and AI `line NN` references jump to the matching line without leaving the page.
 - Missing production certs, error pages, maps and Lua files are replaced with sandbox stubs for the syntax check and listed separately; their contents are not verified.
 - Choose the OpenCode model and the HAProxy version: 2.8, 3.0, 3.2, 3.4 or 3.5.
 - Full config is allowed, but private key blocks are rejected and obvious passwords/tokens are redacted before any provider request.

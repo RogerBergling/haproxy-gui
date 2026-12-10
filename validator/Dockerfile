@@ -7,6 +7,7 @@ ARG HAPROXY_VERSION=3.2
 # Generate a throwaway self-signed certificate used only to stub missing
 # production certificate paths during syntax validation.
 FROM haproxy:${HAPROXY_VERSION}-alpine AS stub-cert
+USER root
 RUN apk add --no-cache openssl \
     && mkdir -p /out \
     && openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \

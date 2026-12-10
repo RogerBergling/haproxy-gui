@@ -157,11 +157,13 @@ export async function copyText(text, message = 'Copied to clipboard.') {
 }
 
 export function downloadText(filename, text, mime = 'text/plain;charset=utf-8') {
-  const blob = new Blob([text], { type: mime });
+  const name = filename || 'haproxy.cfg';
+  const content = name.endsWith('.cfg') && !text.endsWith('\n') ? `${text}\n` : text;
+  const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
-  anchor.download = filename || 'haproxy.cfg';
+  anchor.download = name;
   document.body.append(anchor);
   anchor.click();
   anchor.remove();

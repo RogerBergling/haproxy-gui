@@ -321,6 +321,7 @@ Validator isolation:
 - 15-second validation timeout
 - bounded concurrency
 - body/config size limits
+- appends a final LF when the submitted config lacks one; HAProxy 3.4+ treats a missing final newline as a truncated file
 
 `haproxy -c` proves syntax and directive acceptance for that version. It does
 not prove certificate files exist in production, DNS is correct, a backend is

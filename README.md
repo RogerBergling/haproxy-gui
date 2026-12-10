@@ -2,7 +2,7 @@
 
 # HAProxy Workbench
 
-**Project facts (2026-12-10):** version **1.8.0** · browser SPA + Python 3 static server + optional Node AI companion · 95 JavaScript tests, 551 checks, smoke test · MIT licensed.
+**Project facts (2026-12-10):** version **1.8.1** · browser SPA + Python 3 static server + optional Node AI companion · 95 JavaScript tests, 551 checks, smoke test · MIT licensed.
 
 [![CI](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml)
 

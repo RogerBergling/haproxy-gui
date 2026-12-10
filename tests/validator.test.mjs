@@ -36,7 +36,7 @@ test('validator service runs the selected HAProxy binary and returns its result'
   const fakeHaproxy = path.join(directory, 'haproxy-fake')
   await writeFile(
     fakeHaproxy,
-    '#!/bin/sh\nif grep -q INVALID "$3"; then echo "config invalid" >&2; exit 1; fi\necho "Configuration file is valid"\nexit 0\n',
+    '#!/bin/sh\nif [ -n "$(tail -c 1 "$3")" ]; then echo "Missing LF on last line" >&2; exit 1; fi\nif grep -q INVALID "$3"; then echo "config invalid" >&2; exit 1; fi\necho "Configuration file is valid"\nexit 0\n',
     'utf8',
   )
   await chmod(fakeHaproxy, 0o755)
@@ -79,6 +79,16 @@ test('validator service runs the selected HAProxy binary and returns its result'
   assert.equal(validBody.exitCode, 0)
   assert.match(validBody.stdout, /Configuration file is valid/)
   assert.equal(validBody.timedOut, false)
+
+  const missingFinalLf = await fetch(`http://127.0.0.1:${port}/validate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ config: 'global\ndefaults\n    mode http' }),
+  })
+  assert.equal(missingFinalLf.status, 200)
+  const missingFinalLfBody = await missingFinalLf.json()
+  assert.equal(missingFinalLfBody.exitCode, 0)
+  assert.match(missingFinalLfBody.stdout, /Configuration file is valid/)
 
   const invalid = await fetch(`http://127.0.0.1:${port}/validate`, {
     method: 'POST',

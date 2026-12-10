@@ -59,6 +59,11 @@ def read_json(handler: BaseHTTPRequestHandler) -> dict:
 def run_validation(config: str) -> dict:
     if not config.strip():
         raise ValueError("The configuration is empty.")
+    # HAProxy 3.4+ treats a missing final LF as a truncated configuration.
+    # Normalize at the validation boundary so browser text without a trailing
+    # newline does not produce a false fatal error.
+    if not config.endswith("\n"):
+        config += "\n"
     if len(config.encode("utf-8")) > MAX_CONFIG_BYTES:
         raise ValueError("The configuration is too large.")
     if not os.path.isfile(HAPROXY_BIN):

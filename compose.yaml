@@ -43,6 +43,8 @@ services:
     environment:
       # First-visit theme: dark, light or system. A saved toggle choice wins.
       APP_THEME: ${APP_THEME:-dark}
+    networks:
+      - workbench-ai
     tmpfs:
       - /tmp:size=8m
     security_opt:

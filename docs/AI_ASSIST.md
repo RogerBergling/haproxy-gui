@@ -61,6 +61,33 @@ A bare shared secret is acceptable for this single-user deployment because
 OneGate is the only ingress. It is not a user identity system; do not expose the
 AI companion directly.
 
+### OneGate upstream address
+
+`AI_PUBLIC_ORIGIN` is **not** the OneGate IP or upstream. It is the exact
+browser-facing URL used to validate the `Origin` header:
+
+```dotenv
+AI_PUBLIC_ORIGIN=https://workbench.example.com
+```
+
+No trailing slash. Use the exact browser-facing origin users open; do not put
+the OneGate upstream IP here.
+
+The upstream depends on where OneGate runs:
+
+- **OneGate on the host:** `http://127.0.0.1:8787` (the Compose port mapping).
+- **OneGate in Docker:** attach OneGate to the `haproxy-workbench_workbench-ai`
+  network and use `http://haproxy-workbench-ai:8787`; the host port mapping can
+  be removed.
+- **OneGate on another host:** use an SSH tunnel, WireGuard/VPN or a private
+  reverse proxy. Do not expose port 8787 publicly.
+
+`AI_TRUST_PROXY=true` means the AI companion trusts `X-Real-IP` from its
+immediate peer for rate limiting. Keep it true only when OneGate is that peer
+and overwrites the header. There is no separate trusted-proxy CIDR setting in
+the companion; restrict reachability with loopback/private Docker networking or
+a host firewall.
+
 ## OpenCode GO
 
 Use an OpenCode Console service-account key with **Models → Request** and
@@ -87,6 +114,61 @@ npm run ai:setup
 The script prompts for the local username/password, OpenCode key and OneGate
 shared secret, then writes `.env.ai` with mode `0600`. It stores only a scrypt
 password hash and a generated session secret.
+
+### Generate with Docker only (no Node on the host)
+
+The hash format is scrypt `N=16384`, `r=8`, `p=1`, 64-byte key. Generate the
+password hash with a disposable Node container:
+
+```bash
+read -s AI_PASSWORD
+printf '%s' "$AI_PASSWORD" | docker run --rm -i node:24-alpine node -e '
+const { scryptSync, randomBytes } = require("node:crypto");
+const password = require("node:fs").readFileSync(0, "utf8").replace(/\r?\n$/, "");
+if (password.length < 8) { console.error("Password must be at least 8 characters."); process.exit(1); }
+const salt = randomBytes(16);
+const hash = scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+console.log(`scrypt$16384$8$1$${salt.toString("base64url")}$${hash.toString("base64url")}`);
+'
+unset AI_PASSWORD
+```
+
+Generate the session secret:
+
+```bash
+docker run --rm node:24-alpine node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+```
+
+Generate the OneGate shared secret:
+
+```bash
+docker run --rm node:24-alpine node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
+Put the results in `.env.ai`:
+
+```dotenv
+AI_LOCAL_USER=admin
+AI_LOCAL_PASSWORD_HASH='scrypt$16384$8$1$...'
+AI_SESSION_SECRET=<generated session secret>
+ONEGATE_AI_SECRET=<generated shared secret>
+```
+
+The hash must remain in **single quotes** because Compose would otherwise treat
+the `$` characters as variable interpolation. The password itself is not stored.
+Protect the file:
+
+```bash
+chmod 600 .env.ai
+```
+
+If you prefer to use the built AI image, this is equivalent:
+
+```bash
+docker build -f ai/Dockerfile -t haproxy-workbench-ai:local .
+printf '%s' "$AI_PASSWORD" | docker run --rm -i \
+  --entrypoint node haproxy-workbench-ai:local ai/server/hash-password.mjs
+```
 
 Controls:
 

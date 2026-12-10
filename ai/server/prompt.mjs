@@ -70,6 +70,7 @@ export function buildPrompt({ mode, question = '', config, analysis, validator =
     'Use only the supplied evidence. Do not invent directives, defaults, server behavior or provider state.',
     'The deterministic HAProxy Workbench analyzer is authoritative for its findings. The selected HAProxy binary is authoritative for syntax validation.',
     'Never claim a configuration is valid when validator output is missing, timed out or has a non-zero exit code.',
+    'If validator.stubbedFiles is non-empty, the binary checked syntax with sandbox stubs for missing external files. Say syntax passed with stubbed files; do not claim those files exist, are readable or are valid.',
     'Distinguish observed facts (analyzer findings and validator output) from hypotheses. State when evidence is insufficient.',
     'Respect the selected HAProxy version. Mention version-specific uncertainty instead of guessing.',
     'For verify mode: start with a short verdict; then list confirmed deterministic findings; then separate additional observations; then prioritized fixes with line numbers and exact HAProxy directives; finish with validation steps.',

@@ -103,6 +103,8 @@ companion, not part of the static app.
 - Validators are private, version-specific containers on an internal network,
   with no published port, no outbound network, a read-only filesystem, a tmpfs,
   non-root execution, dropped capabilities, bounded concurrency and a timeout.
+  Missing external files are replaced with local sandbox stubs for syntax
+  validation; host files are never mounted or read.
 - Exposing the AI companion without OneGate or the shared secret is a
   misconfiguration.
 

@@ -34,9 +34,11 @@ async function waitForHealth(url, timeoutMs = 5_000) {
 test('validator service runs the selected HAProxy binary and returns its result', async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'haproxy-validator-'))
   const fakeHaproxy = path.join(directory, 'haproxy-fake')
+  const stubCert = path.join(directory, 'stub.pem')
+  await writeFile(stubCert, 'dummy certificate and key\n', 'utf8')
   await writeFile(
     fakeHaproxy,
-    '#!/bin/sh\nif [ -n "$(tail -c 1 "$3")" ]; then echo "Missing LF on last line" >&2; exit 1; fi\nif grep -q INVALID "$3"; then echo "config invalid" >&2; exit 1; fi\necho "Configuration file is valid"\nexit 0\n',
+    '#!/bin/sh\nif [ -n "$(tail -c 1 "$3")" ]; then echo "Missing LF on last line" >&2; exit 1; fi\nif grep -q "/missing/cert.pem" "$3"; then echo "unable to stat SSL certificate from file \'/missing/cert.pem\' : No such file or directory." >&2; exit 1; fi\nif grep -q "/missing/400.http" "$3"; then echo "error opening file \'/missing/400.http\'." >&2; exit 1; fi\nif grep -q INVALID "$3"; then echo "config invalid" >&2; exit 1; fi\necho "Configuration file is valid"\nexit 0\n',
     'utf8',
   )
   await chmod(fakeHaproxy, 0o755)
@@ -50,6 +52,7 @@ test('validator service runs the selected HAProxy binary and returns its result'
       VALIDATOR_VERSION: '3.2',
       HAPROXY_BIN: fakeHaproxy,
       VALIDATOR_TIMEOUT_SECONDS: '5',
+      VALIDATOR_STUB_CERT: stubCert,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -89,6 +92,20 @@ test('validator service runs the selected HAProxy binary and returns its result'
   const missingFinalLfBody = await missingFinalLf.json()
   assert.equal(missingFinalLfBody.exitCode, 0)
   assert.match(missingFinalLfBody.stdout, /Configuration file is valid/)
+
+  const stubbed = await fetch(`http://127.0.0.1:${port}/validate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      config: 'global\ndefaults\n    mode http\n    errorfile 400 /missing/400.http\nfrontend fe\n    bind *:443 ssl crt /missing/cert.pem\n',
+    }),
+  })
+  assert.equal(stubbed.status, 200)
+  const stubbedBody = await stubbed.json()
+  assert.equal(stubbedBody.exitCode, 0)
+  assert.equal(stubbedBody.syntaxOnly, true)
+  assert.deepEqual([...stubbedBody.stubbedFiles].sort(), ['/missing/400.http', '/missing/cert.pem'])
+  assert.match(stubbedBody.warning, /sandbox stubs/)
 
   const invalid = await fetch(`http://127.0.0.1:${port}/validate`, {
     method: 'POST',

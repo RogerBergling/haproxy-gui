@@ -64,5 +64,10 @@ export async function validateWithHaproxy(config, { version, text }) {
     durationMs: data.durationMs,
     stdout: String(data.stdout || '').slice(-20_000),
     stderr: String(data.stderr || '').slice(-20_000),
+    stubbedFiles: Array.isArray(data.stubbedFiles)
+      ? data.stubbedFiles.filter((item) => typeof item === 'string').slice(0, 64)
+      : [],
+    syntaxOnly: Boolean(data.syntaxOnly),
+    warning: typeof data.warning === 'string' ? data.warning.slice(0, 2_000) : '',
   }
 }

@@ -3,6 +3,17 @@
 # One validator container per HAProxy version. The AI companion selects the
 # requested version over a private Docker network.
 ARG HAPROXY_VERSION=3.2
+
+# Generate a throwaway self-signed certificate used only to stub missing
+# production certificate paths during syntax validation.
+FROM haproxy:${HAPROXY_VERSION}-alpine AS stub-cert
+RUN apk add --no-cache openssl \
+    && mkdir -p /out \
+    && openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
+         -keyout /out/stub.key -out /out/stub.crt \
+         -subj "/CN=haproxy-workbench-validator" \
+    && cat /out/stub.crt /out/stub.key > /out/stub.pem
+
 FROM haproxy:${HAPROXY_VERSION}-alpine
 
 ARG HAPROXY_VERSION=3.2
@@ -18,12 +29,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     VALIDATOR_VERSION=${HAPROXY_VERSION} \
     VALIDATOR_PORT=8090 \
+    VALIDATOR_STUB_CERT=/usr/local/share/haproxy-workbench/stub.pem \
     HAPROXY_BIN=/usr/local/sbin/haproxy
 
 # The official image ends as USER haproxy. Install the small stdlib validator
 # runtime as root, then drop privileges again.
 USER root
 RUN apk add --no-cache python3
+
+COPY --from=stub-cert /out/stub.pem /usr/local/share/haproxy-workbench/stub.pem
+RUN chmod 0644 /usr/local/share/haproxy-workbench/stub.pem
 
 WORKDIR /app
 COPY validator.py /app/validator.py

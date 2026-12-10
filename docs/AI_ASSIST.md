@@ -322,11 +322,27 @@ Validator isolation:
 - bounded concurrency
 - body/config size limits
 - appends a final LF when the submitted config lacks one; HAProxy 3.4+ treats a missing final newline as a truncated file
+- replaces missing external files with sandbox stubs and lists them in `stubbedFiles`
 
 `haproxy -c` proves syntax and directive acceptance for that version. It does
 not prove certificate files exist in production, DNS is correct, a backend is
-healthy or the change is safe to deploy. Missing certificate/file paths are
-environmental errors and are reported separately by the AI guidance.
+healthy or the change is safe to deploy.
+
+### External files in the sandbox
+
+The validator container does not have your production certificates, error pages,
+maps or Lua files. When `haproxy -c` reports a missing file, the validator:
+
+1. creates a safe sandbox stub in its temporary directory,
+2. rewrites that file reference to the stub,
+3. reruns `haproxy -c`, and
+4. returns the original paths in `stubbedFiles`.
+
+A successful result with `stubbedFiles` means **syntax and directive acceptance
+passed with stubs**. It does not mean the real certificates, error pages or map
+contents are valid. The UI lists the stubbed paths, and the AI is instructed to
+report them as unverified. Always run `haproxy -c -f` on the production host
+with the real files before deployment.
 
 ## Endpoints
 
@@ -455,5 +471,8 @@ page remain hidden. The static Workbench continues to work normally.
   Workbench proxy timeout. The default is 180 seconds.
 - **`MissingSessionID` from OpenCode** — the inference request must include
   `x-opencode-session`; the included client does.
-- **HAProxy reports a missing certificate file** — that is an environment
-  difference in the validator sandbox, not necessarily a syntax error.
+- **HAProxy reports a missing certificate or error file** — the sandbox does
+  not have your production files. The current validator stubs them for the
+  syntax check and lists them in `stubbedFiles`; it does not validate their
+  contents. Update the validator image if you still see fatal missing-file
+  errors.

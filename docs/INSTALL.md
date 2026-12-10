@@ -514,6 +514,7 @@ Remove `.env`, the local AI password hash, the OneGate secret and the OpenCode k
 | OneGate returns 403 on `/api/*` | `x-onegate-secret` is missing or wrong | Inject the header at OneGate; point OneGate only at the Workbench |
 | `exec format error` | Image architecture does not match the host | Use the multi-arch image and check the platform |
 | HAProxy reports `Missing LF on last line` | Config lacks a final newline; HAProxy 3.4+ treats it as truncated | Update the validator image; the current validator appends the final LF |
+| HAProxy reports missing certificate/errorfile/map files | Production files are not in the validator sandbox | Update the validator image; it stubs missing files for syntax checks and lists them in `stubbedFiles` |
 | HAProxy rejects generated config | This tool is not `haproxy -c` | Validate with the exact HAProxy binary and branch |
 | Source allowlist is blocked in the wizard | Loopback/bridge placement or `/0` catch-all | Use an entry-frontend ACL instead; never use `/0` for default-deny |
 | Browser warns about TLS/certificate placeholders | The config references certificate paths that do not exist yet | Replace placeholders and validate on the target host |

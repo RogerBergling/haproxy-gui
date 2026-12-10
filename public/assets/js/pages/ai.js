@@ -96,9 +96,18 @@ function findingsHTML(analysis) {
 function validationHTML(validation) {
   if (!validation) return '';
   const ok = validation.ok === true || validation.exitCode === 0;
+  const stubbed = Array.isArray(validation.stubbedFiles) ? validation.stubbedFiles : [];
+  const verdict = ok
+    ? stubbed.length
+      ? 'HAProxy accepted the configuration syntax with stubbed external files.'
+      : 'HAProxy accepted the configuration syntax.'
+    : validation.timedOut
+      ? 'Validation timed out.'
+      : 'HAProxy rejected the configuration.';
   return `<section class="ai-result-card">
     <div class="section-head small"><div><span class="eyebrow">Real binary</span><h3>haproxy -c result</h3></div><p>HAProxy ${esc(validation.version)} · exit ${esc(validation.exitCode)} · ${esc(validation.durationMs || 0)}ms</p></div>
-    <div class="callout ${ok ? 'info' : 'danger'}">${icon(ok ? 'check' : 'warning')}<p><strong>${ok ? 'HAProxy accepted the configuration syntax.' : validation.timedOut ? 'Validation timed out.' : 'HAProxy rejected the configuration.'}</strong> Certificate paths and other files are checked inside the validator sandbox, so missing production files can appear here.</p></div>
+    <div class="callout ${ok ? 'info' : 'danger'}">${icon(ok ? 'check' : 'warning')}<p><strong>${verdict}</strong> ${stubbed.length ? 'Missing external files were replaced with sandbox stubs for the syntax check. Their contents were not validated.' : 'Certificate paths and other files are checked inside the validator sandbox.'}</p></div>
+    ${stubbed.length ? `<div class="callout warn">${icon('warning')}<p><strong>Stubbed files:</strong></p><ul>${stubbed.map((item) => `<li><code>${esc(item)}</code></li>`).join('')}</ul></div>` : ''}
     ${validation.stdout ? `<pre class="ai-terminal">${esc(validation.stdout)}</pre>` : ''}
     ${validation.stderr ? `<pre class="ai-terminal danger-text">${esc(validation.stderr)}</pre>` : ''}
   </section>`;

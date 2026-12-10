@@ -143,7 +143,9 @@ def main() -> int:
     ai_guide = read(ROOT / "docs" / "AI_ASSIST.md")
     for heading in ("## OneGate contract", "## OpenCode GO", "## Consent and redaction", "## HAProxy validator", "## Environment"):
         check(heading in ai_guide, f"docs/AI_ASSIST.md is missing section: {heading}")
-    check("docker compose --profile ai pull" in ai_guide, "AI guide must document the profile-aware pull")
+    check("docker compose pull" in ai_guide, "AI guide must document plain docker compose pull")
+    env_example = read(ROOT / ".env.example")
+    check("docker compose pull" in env_example, ".env.example must document plain docker compose pull")
     security_policy = read(ROOT / "SECURITY.md")
     check("security/advisories/new" in security_policy, "SECURITY.md must explain private vulnerability reporting")
     check("Source allowlist limitations" in security_policy, "SECURITY.md must document source-ACL limits")
@@ -234,6 +236,7 @@ def main() -> int:
     check("public/version.json" in dockerfile, "Dockerfile must bake build metadata")
     compose = read(ROOT / "compose.yaml")
     check("ghcr.io/rogerbergling/haproxy-gui:latest" in compose, "compose must use the GHCR image")
+    check("profiles:" not in compose, "compose must not hide AI services behind a profile")
     check("ghcr.io/rogerbergling/haproxy-gui-ai:latest" in compose, "compose must use the published AI image")
     for version in ("2.8", "3.0", "3.2", "3.4", "3.5"):
         check(

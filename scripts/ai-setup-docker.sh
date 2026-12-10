@@ -206,7 +206,7 @@ echo "Set AI_PUBLIC_ORIGIN to the exact browser-facing URL, for example:"
 echo "  https://workbench.example.com"
 echo
 echo "Next:"
-echo "  docker compose --profile ai pull"
-echo "  docker compose --profile ai up -d --force-recreate"
+echo "  docker compose pull"
+echo "  docker compose up -d --force-recreate"
 echo
 echo "The AI host port is mapped to 127.0.0.1:8787 by default."

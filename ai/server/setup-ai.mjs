@@ -97,7 +97,7 @@ async function main() {
   console.log('- Session secret generated.')
   console.log('- OPENCODE_API_KEY and ONEGATE_AI_SECRET were not printed.')
   console.log('')
-  console.log('Next: docker compose --profile ai up -d --build --force-recreate')
+  console.log('Next: docker compose pull && docker compose up -d --force-recreate')
   console.log('Keep AI_COOKIE_SECURE=true behind OneGate/TLS; use false only for local HTTP.')
 }
 

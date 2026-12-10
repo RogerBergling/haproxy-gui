@@ -2,7 +2,7 @@
 
 # HAProxy Workbench
 
-**Project facts (2026-12-10):** version **1.7.1** · browser SPA + Python 3 static server + optional Node AI companion · 95 JavaScript tests, 538 checks, smoke test · MIT licensed.
+**Project facts (2026-12-10):** version **1.7.2** · browser SPA + Python 3 static server + optional Node AI companion · 95 JavaScript tests, 540 checks, smoke test · MIT licensed.
 
 [![CI](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml)
 
@@ -42,6 +42,7 @@ The optional **AI assist** service adds server-side OpenCode GO inference, deter
 
 ```bash
 curl -O https://raw.githubusercontent.com/RogerBergling/haproxy-gui/main/compose.yaml
+docker compose pull
 docker compose up -d
 ```
 
@@ -90,7 +91,7 @@ docker compose pull
 docker compose up -d --force-recreate
 ```
 
-> **First pull/auth issue?** If GHCR says the package is private, make it public under **GitHub → Packages → Package settings**, or run `docker login ghcr.io` first. The optional AI profile uses separate `haproxy-gui-ai` and `haproxy-gui-validator` packages with the same visibility setting.
+> **First pull/auth issue?** If GHCR says the package is private, make it public under **GitHub → Packages → Package settings**, or run `docker login ghcr.io` first. The optional AI services use separate `haproxy-gui-ai` and `haproxy-gui-validator` packages with the same visibility setting.
 >
 > **Exposing it beyond localhost?** The app has no built-in authentication or TLS. Keep it on localhost or put it behind an authenticated HTTPS reverse proxy you trust. Read the [installation guide](docs/INSTALL.md#reverse-proxy-and-https) and the [security model](#privacy-and-security-model) before making it public.
 
@@ -265,7 +266,7 @@ The AI companion is a separate, opt-in service. It is hidden and inactive unless
 
 OneGate stays the app-wide 2FA boundary and injects `x-onegate-secret`. A second local AI account protects inference only. The OpenCode key never reaches the browser.
 
-Setup and threat model: **[docs/AI_ASSIST.md](docs/AI_ASSIST.md)**. The optional AI companion and all five HAProxy validators are published to GHCR and pulled by the `ai` profile in `compose.yaml`.
+Setup and threat model: **[docs/AI_ASSIST.md](docs/AI_ASSIST.md)**. The optional AI companion and all five HAProxy validators are published to GHCR and fetched by plain `docker compose pull`.
 
 ### 100-version local history
 
@@ -291,7 +292,7 @@ Server / container
   static files + GET /version.json only
 ```
 
-Optional AI profile:
+Optional AI services:
 
 ```text
 Browser ── /api/* ── OneGate 2FA + x-onegate-secret ── AI companion
@@ -345,10 +346,11 @@ The complete guide covers `docker run`, image digest pinning, reverse proxies, b
 
 ### Docker Compose
 
-The repository includes a ready-to-use [`compose.yaml`](compose.yaml) that pulls the published image, publishes port **8004**, uses a read-only root filesystem and drops capabilities. It also defines an optional `ai` profile for the AI companion and HAProxy validators; that profile is not started by default. It intentionally does **not** include Watchtower and does not mount the Docker socket.
+The repository includes a ready-to-use [`compose.yaml`](compose.yaml) that pulls the published image, publishes port **8004**, uses a read-only root filesystem and drops capabilities. It also defines the AI companion and HAProxy validators as normal services; `AI_ENABLED=false` keeps AI idle. It intentionally does **not** include Watchtower and does not mount the Docker socket.
 
 ```bash
 curl -O https://raw.githubusercontent.com/RogerBergling/haproxy-gui/main/compose.yaml
+docker compose pull
 docker compose up -d
 ```
 
@@ -379,7 +381,7 @@ docker compose up -d --force-recreate
 curl -s http://localhost:8004/version.json | python3 -m json.tool
 ```
 
-With the `ai` profile enabled, also run `docker compose --profile ai pull` before recreating.
+With the AI services enabled, the same `docker compose pull` also fetches their images.
 
 If the first pull fails with an authentication error, the GHCR package is still private. Make each package public once under **GitHub → Packages → Package settings → Change visibility → Public** (`haproxy-gui`, `haproxy-gui-ai`, `haproxy-gui-validator`), or authenticate the host with `docker login ghcr.io`.
 
@@ -388,11 +390,11 @@ If the first pull fails with an authentication error, the GHCR package is still 
 ```bash
 cp .env.example .env
 ./scripts/ai-setup-docker.sh
-docker compose --profile ai pull
-docker compose --profile ai up -d --force-recreate
+docker compose pull
+docker compose up -d --force-recreate
 ```
 
-`docker compose pull` without a profile only pulls the static Workbench image. The AI companion and validators are in the `ai` profile, so use `docker compose --profile ai pull`. To build them locally instead, replace the pull with `docker compose --profile ai up -d --build --force-recreate`.
+`docker compose pull` fetches the static, AI and validator images. `docker compose up -d` starts all services; the AI companion stays idle until `AI_ENABLED=true`. For static-only, use `docker compose up -d haproxy-workbench`. To build the AI/validator images locally instead of pulling, use `docker compose up -d --build`.
 
 The setup script reuses the running **`haproxy-workbench-ai`** container, the built AI image, or the published AI image when available, then falls back to a disposable Node container. It does not use the static `haproxy-workbench`/`haproxy-gui` container, which has no Node. No npm or host Node is required.
 
@@ -470,7 +472,7 @@ Open the site through the server, not as a `file://` URL, because ES modules and
 
 - Configurations and up to 100 snapshots live in **browser `localStorage`**, not in the container. Export the current `.cfg` and **History → Export history** before upgrades or browser cleanup.
 - `localStorage` is scoped to the exact scheme, hostname and port. Changing the URL creates a different storage area; old data is not deleted but will not appear.
-- Update with `docker compose pull && docker compose up -d --force-recreate`, then check `/version.json`. With the `ai` profile enabled, run `docker compose --profile ai pull` first.
+- Update with `docker compose pull && docker compose up -d --force-recreate`, then check `/version.json`. The pull includes the AI and validator images.
 - Remove with `docker compose down`; there are no server-side volumes or databases to delete. Clear browser data separately.
 
 See [install, backup and restore](docs/INSTALL.md#backup-and-restore) and [uninstall](docs/INSTALL.md#uninstall) for the full procedure.
@@ -527,7 +529,7 @@ Version data was reviewed **2026-11-01**. Always check the latest patch level an
 
 - Python 3.10+ for the static server and smoke tests
 - Node.js 22+ for JavaScript syntax checks, unit tests and the optional AI companion
-- Docker (optional) for image builds and the AI/validator profile
+- Docker (optional) for image builds and AI/validator services
 
 ### Commands
 
@@ -589,8 +591,8 @@ validator/                     # private HAProxy 2.8/3.0/3.2/3.4/3.5 validator s
 docs/                          # installation, AI and operations guides plus screenshots
 scripts/                       # AI setup, verification and smoke tests
 tests/                         # Node test runner suites
-.env.example                   # theme + optional AI profile environment
-compose.yaml                   # static app + optional ai profile and validators
+.env.example                   # theme + AI service environment
+compose.yaml                   # static app + AI companion and validators
 SECURITY.md                    # threat model and private vulnerability reporting
 .github/workflows/             # CI + multi-arch GHCR publishing
 ```

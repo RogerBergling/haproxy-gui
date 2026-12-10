@@ -2,13 +2,14 @@ name: haproxy-workbench
 
 # Quick start (static app only):
 #   cp .env.example .env
-#   docker compose up -d
+#   docker compose pull
+#   docker compose up -d haproxy-workbench
 #   open http://localhost:8004
 #
-# Optional AI assist:
+# AI assist:
 #   ./scripts/ai-setup-docker.sh
-#   docker compose --profile ai pull
-#   docker compose --profile ai up -d --force-recreate
+#   docker compose pull
+#   docker compose up -d
 #
 # The images are published at:
 #   ghcr.io/rogerbergling/haproxy-gui:latest
@@ -23,9 +24,8 @@ name: haproxy-workbench
 #   docker compose pull
 #   docker compose up -d --force-recreate
 #
-# With the ai profile enabled, pull its images too:
-#   docker compose --profile ai pull
-#   docker compose --profile ai up -d --force-recreate
+# The AI companion and validators are normal services, so `docker compose pull`
+# fetches their images too. The companion stays idle until AI_ENABLED=true.
 
 services:
   haproxy-workbench:
@@ -56,10 +56,9 @@ services:
       retries: 3
       start_period: 5s
 
-  # Optional server-side AI companion. It is hidden unless the "ai" profile is
-  # enabled and AI_ENABLED=true. OneGate remains the public 2FA front door.
+  # Optional server-side AI companion. It stays idle unless AI_ENABLED=true.
+  # OneGate remains the public 2FA front door.
   haproxy-workbench-ai:
-    profiles: ["ai"]
     build:
       context: .
       dockerfile: ai/Dockerfile
@@ -109,7 +108,6 @@ services:
         max-file: "3"
 
   validator-2-8:
-    profiles: ["ai"]
     build:
       context: ./validator
       args:
@@ -139,7 +137,6 @@ services:
       retries: 3
 
   validator-3-0:
-    profiles: ["ai"]
     build:
       context: ./validator
       args:
@@ -169,7 +166,6 @@ services:
       retries: 3
 
   validator-3-2:
-    profiles: ["ai"]
     build:
       context: ./validator
       args:
@@ -199,7 +195,6 @@ services:
       retries: 3
 
   validator-3-4:
-    profiles: ["ai"]
     build:
       context: ./validator
       args:
@@ -229,7 +224,6 @@ services:
       retries: 3
 
   validator-3-5:
-    profiles: ["ai"]
     build:
       context: ./validator
       args:

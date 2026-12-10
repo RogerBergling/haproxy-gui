@@ -4,7 +4,7 @@ HAProxy Workbench is a **browser-only** HAProxy configuration studio. The contai
 
 Installing the app does **not** connect it to HAProxy. You import a configuration file in the browser, work on it locally, export the result, then validate and deploy it with your own process.
 
-> **The default static app has no built-in authentication or TLS.** It is designed for localhost or a trusted private network. If you expose it beyond localhost, put it behind an HTTPS reverse proxy with authentication and access control. The optional AI profile adds OneGate + local AI authentication, but still requires HTTPS.
+> **The default static app has no built-in authentication or TLS.** It is designed for localhost or a trusted private network. If you expose it beyond localhost, put it behind an HTTPS reverse proxy with authentication and access control. The optional AI services add OneGate + local AI authentication, but still require HTTPS.
 
 ---
 
@@ -28,6 +28,7 @@ The container does not need a database, account, API key, mounted configuration 
 
 ```bash
 curl -O https://raw.githubusercontent.com/RogerBergling/haproxy-gui/main/compose.yaml
+docker compose pull
 docker compose up -d
 ```
 
@@ -49,7 +50,7 @@ The included [`compose.yaml`](../compose.yaml):
 - has a health check
 - does not mount the Docker socket
 - does not include Watchtower
-- defines an optional `ai` profile for the AI companion and HAProxy validators, not started by default
+- defines the AI companion and HAProxy validators as normal services; `AI_ENABLED=false` keeps AI idle
 
 If you already cloned the repository, run `docker compose up -d` from the repository root instead of downloading the file again.
 
@@ -137,20 +138,20 @@ For a temporary foreground session, replace `-d --name haproxy-workbench` with `
 
 ## Optional AI assist
 
-AI is a separate, opt-in profile. It does not run in the static Workbench container and is disabled by default.
+AI is separate from the static Workbench container and is disabled by default.
 
 ```bash
 cp .env.example .env
 ./scripts/ai-setup-docker.sh
-docker compose --profile ai pull
-docker compose --profile ai up -d --force-recreate
+docker compose pull
+docker compose up -d --force-recreate
 ```
 
-`docker compose pull` without a profile only pulls the static Workbench image. The AI companion and validators are in the `ai` profile, so use `docker compose --profile ai pull`. To build them locally instead, replace the pull with `docker compose --profile ai up -d --build --force-recreate`.
+`docker compose pull` fetches the static, AI and validator images. `docker compose up -d` starts all services; the AI companion stays idle until `AI_ENABLED=true`. For static-only, use `docker compose up -d haproxy-workbench`. To build the AI/validator images locally instead of pulling, use `docker compose up -d --build`.
 
 The setup script reuses the running `haproxy-workbench-ai` container, the built AI image or the published AI image when available, then falls back to a disposable Node container. The static `haproxy-workbench`/`haproxy-gui` container has no Node, so do not run `docker exec ... node` against it. No npm or host Node is needed.
 
-The profile adds:
+The AI services add:
 
 - a Node AI companion on `127.0.0.1:8787`
 - private HAProxy validators for 2.8, 3.0, 3.2, 3.4 and 3.5
@@ -159,7 +160,7 @@ The profile adds:
 - consent-gated full-config review, secret redaction and a hard block on private keys
 - AI Q&A, analyzer-assisted verification and real `haproxy -c` validation
 
-The AI companion and validator images are published to GHCR and pulled by the `ai` profile. The default static deployment never pulls or starts them.
+The AI companion and validator images are published to GHCR and fetched by plain `docker compose pull`.
 
 OneGate must route `/api/*` to the AI companion, route the rest to the static app, enforce 2FA and inject the shared secret after stripping client-supplied copies.
 
@@ -223,11 +224,10 @@ docker compose up -d --force-recreate
 curl -s http://localhost:8004/version.json | python3 -m json.tool
 ```
 
-If the optional AI profile is enabled, pull its images too:
+The same `docker compose pull` also fetches the AI and validator images. To update them, recreate the services:
 
 ```bash
-docker compose --profile ai pull
-docker compose --profile ai up -d --force-recreate
+docker compose up -d --force-recreate
 ```
 
 Keep Watchtower and other Docker-socket auto-updaters out of this deployment. The app is stateless and updates are a reviewed pull/recreate.
@@ -344,7 +344,7 @@ Add Caddy authentication or another access-control layer before exposing it. Cad
 
 No WebSocket upgrade is required. The app uses hash routing, so `/` and the static assets are sufficient. Do not add caching for `version.json` or application assets.
 
-If the optional AI profile is enabled, route `/api/*` to the AI companion on `127.0.0.1:8787`, disable proxy buffering, allow a long read timeout, and have OneGate inject `x-onegate-secret` after 2FA. Do not cache AI responses. See [AI assist / OpenCode](AI_ASSIST.md).
+If the AI services are enabled, route `/api/*` to the AI companion on `127.0.0.1:8787`, disable proxy buffering, allow a long read timeout, and have OneGate inject `x-onegate-secret` after 2FA. Do not cache AI responses. See [AI assist / OpenCode](AI_ASSIST.md).
 
 ### Reverse proxy in Docker
 
@@ -460,10 +460,10 @@ docker image rm ghcr.io/rogerbergling/haproxy-gui:latest
 
 Then clear browser-local data in the app via **History → Clear all local data**, or remove site data for the workbench origin in your browser.
 
-If the optional AI profile is running, bring it down with the same Compose files:
+If the AI services are running, bring everything down with:
 
 ```bash
-docker compose --profile ai down
+docker compose down
 ```
 
 Remove `.env`, the local AI password hash, the OneGate secret and the OpenCode key if the deployment is retired or the host is compromised. There are no server-side volumes or configuration databases to delete.

@@ -336,13 +336,13 @@ Every AI endpoint requires:
 ```bash
 cp .env.example .env
 ./scripts/ai-setup-docker.sh
-docker compose --profile ai pull
-docker compose --profile ai up -d --force-recreate
+docker compose pull
+docker compose up -d --force-recreate
 ```
 
-`docker compose pull` without a profile only pulls the static Workbench image. The AI companion and all five validators are in the `ai` profile, so use `docker compose --profile ai pull`. To build them locally instead, replace the pull with `docker compose --profile ai up -d --build --force-recreate`.
+`docker compose pull` fetches the static, AI and validator images. `docker compose up -d` starts all services; the AI companion stays idle until `AI_ENABLED=true`. For static-only, use `docker compose up -d haproxy-workbench`. To build the AI/validator images locally instead of pulling, use `docker compose up -d --build`.
 
-The profile pulls these published images by default:
+The AI services use these published images by default:
 
 ```text
 ghcr.io/rogerbergling/haproxy-gui-ai:latest

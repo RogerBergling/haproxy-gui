@@ -143,6 +143,7 @@ def main() -> int:
     ai_guide = read(ROOT / "docs" / "AI_ASSIST.md")
     for heading in ("## OneGate contract", "## OpenCode GO", "## Consent and redaction", "## HAProxy validator", "## Environment"):
         check(heading in ai_guide, f"docs/AI_ASSIST.md is missing section: {heading}")
+    check("docker compose --profile ai pull" in ai_guide, "AI guide must document the profile-aware pull")
     security_policy = read(ROOT / "SECURITY.md")
     check("security/advisories/new" in security_policy, "SECURITY.md must explain private vulnerability reporting")
     check("Source allowlist limitations" in security_policy, "SECURITY.md must document source-ACL limits")
@@ -233,6 +234,12 @@ def main() -> int:
     check("public/version.json" in dockerfile, "Dockerfile must bake build metadata")
     compose = read(ROOT / "compose.yaml")
     check("ghcr.io/rogerbergling/haproxy-gui:latest" in compose, "compose must use the GHCR image")
+    check("ghcr.io/rogerbergling/haproxy-gui-ai:latest" in compose, "compose must use the published AI image")
+    for version in ("2.8", "3.0", "3.2", "3.4", "3.5"):
+        check(
+            f"ghcr.io/rogerbergling/haproxy-gui-validator:{version}" in compose,
+            f"compose must use the published HAProxy {version} validator image",
+        )
     check("read_only: true" in compose, "compose must use a read-only filesystem")
     check("no-new-privileges:true" in compose, "compose must set no-new-privileges")
     check("cap_drop:" in compose, "compose must drop Linux capabilities")
@@ -245,6 +252,10 @@ def main() -> int:
     check("ghcr.io" in publish, "publish workflow must target GHCR")
     check("linux/amd64,linux/arm64" in publish, "publish workflow must build multi-arch")
     check("packages: write" in publish, "publish workflow needs packages: write")
+    check("publish-ai:" in publish, "publish workflow must publish the AI companion")
+    check("publish-validator:" in publish, "publish workflow must publish the validators")
+    check("ghcr.io/rogerbergling/haproxy-gui-ai" in publish, "publish workflow must target the AI image")
+    check("ghcr.io/rogerbergling/haproxy-gui-validator" in publish, "publish workflow must target validator images")
 
     # Version metadata.
     try:

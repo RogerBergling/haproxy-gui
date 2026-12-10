@@ -7,9 +7,13 @@ name: haproxy-workbench
 #
 # Optional AI assist:
 #   ./scripts/ai-setup-docker.sh
-#   docker compose --profile ai up -d --build --force-recreate
+#   docker compose --profile ai pull
+#   docker compose --profile ai up -d --force-recreate
 #
-# The image is published at ghcr.io/rogerbergling/haproxy-gui:latest.
+# The images are published at:
+#   ghcr.io/rogerbergling/haproxy-gui:latest
+#   ghcr.io/rogerbergling/haproxy-gui-ai:latest
+#   ghcr.io/rogerbergling/haproxy-gui-validator:<version>
 # Nothing is persisted in the container: configurations and history live in
 # the browser's localStorage. See the in-app Security & privacy page and
 # docs/AI_ASSIST.md.
@@ -18,6 +22,10 @@ name: haproxy-workbench
 # Docker socket. Update deliberately:
 #   docker compose pull
 #   docker compose up -d --force-recreate
+#
+# With the ai profile enabled, pull its images too:
+#   docker compose --profile ai pull
+#   docker compose --profile ai up -d --force-recreate
 
 services:
   haproxy-workbench:
@@ -55,7 +63,7 @@ services:
     build:
       context: .
       dockerfile: ai/Dockerfile
-    image: ${HAPROXY_WORKBENCH_AI_IMAGE:-haproxy-workbench-ai:local}
+    image: ${HAPROXY_WORKBENCH_AI_IMAGE:-ghcr.io/rogerbergling/haproxy-gui-ai:latest}
     container_name: haproxy-workbench-ai
     restart: unless-stopped
     env_file:
@@ -106,7 +114,7 @@ services:
       context: ./validator
       args:
         HAPROXY_VERSION: "2.8"
-    image: haproxy-workbench-validator:2.8
+    image: ghcr.io/rogerbergling/haproxy-gui-validator:2.8
     environment:
       VALIDATOR_VERSION: "2.8"
       VALIDATOR_PORT: "8090"
@@ -136,7 +144,7 @@ services:
       context: ./validator
       args:
         HAPROXY_VERSION: "3.0"
-    image: haproxy-workbench-validator:3.0
+    image: ghcr.io/rogerbergling/haproxy-gui-validator:3.0
     environment:
       VALIDATOR_VERSION: "3.0"
       VALIDATOR_PORT: "8090"
@@ -166,7 +174,7 @@ services:
       context: ./validator
       args:
         HAPROXY_VERSION: "3.2"
-    image: haproxy-workbench-validator:3.2
+    image: ghcr.io/rogerbergling/haproxy-gui-validator:3.2
     environment:
       VALIDATOR_VERSION: "3.2"
       VALIDATOR_PORT: "8090"
@@ -196,7 +204,7 @@ services:
       context: ./validator
       args:
         HAPROXY_VERSION: "3.4"
-    image: haproxy-workbench-validator:3.4
+    image: ghcr.io/rogerbergling/haproxy-gui-validator:3.4
     environment:
       VALIDATOR_VERSION: "3.4"
       VALIDATOR_PORT: "8090"
@@ -226,7 +234,7 @@ services:
       context: ./validator
       args:
         HAPROXY_VERSION: "3.5"
-    image: haproxy-workbench-validator:3.5
+    image: ghcr.io/rogerbergling/haproxy-gui-validator:3.5
     environment:
       VALIDATOR_VERSION: "3.5"
       VALIDATOR_PORT: "8090"

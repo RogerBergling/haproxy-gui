@@ -5,12 +5,21 @@
 # required before the local AI account can be used.
 FROM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
 
+ARG APP_VERSION=dev
+ARG GIT_SHA=local
+ARG BUILD_DATE=
+
 LABEL org.opencontainers.image.title="HAProxy Workbench AI companion" \
       org.opencontainers.image.description="Server-side OpenCode companion and HAProxy analyzer for HAProxy Workbench" \
       org.opencontainers.image.source="https://github.com/RogerBergling/haproxy-gui" \
-      org.opencontainers.image.version="1.7.0" \
+      org.opencontainers.image.version="$APP_VERSION" \
+      org.opencontainers.image.revision="$GIT_SHA" \
+      org.opencontainers.image.created="$BUILD_DATE" \
       org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.vendor="Roger Bergling"
+      org.opencontainers.image.vendor="Roger Bergling" \
+      io.haproxy-workbench.build.version="$APP_VERSION" \
+      io.haproxy-workbench.build.revision="$GIT_SHA" \
+      io.haproxy-workbench.build.date="$BUILD_DATE"
 
 WORKDIR /app
 ENV NODE_ENV=production \

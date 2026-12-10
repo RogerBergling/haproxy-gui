@@ -2,7 +2,7 @@
 
 # HAProxy Workbench
 
-**Project facts (2026-12-10):** version **1.7.0** · browser SPA + Python 3 static server + optional Node AI companion · 95 JavaScript tests, 527 checks, smoke test · MIT licensed.
+**Project facts (2026-12-10):** version **1.7.1** · browser SPA + Python 3 static server + optional Node AI companion · 95 JavaScript tests, 538 checks, smoke test · MIT licensed.
 
 [![CI](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml)
 
@@ -90,7 +90,7 @@ docker compose pull
 docker compose up -d --force-recreate
 ```
 
-> **First pull/auth issue?** If GHCR says the package is private, make it public under **GitHub → Packages → haproxy-gui → Package settings**, or run `docker login ghcr.io` first.
+> **First pull/auth issue?** If GHCR says the package is private, make it public under **GitHub → Packages → Package settings**, or run `docker login ghcr.io` first. The optional AI profile uses separate `haproxy-gui-ai` and `haproxy-gui-validator` packages with the same visibility setting.
 >
 > **Exposing it beyond localhost?** The app has no built-in authentication or TLS. Keep it on localhost or put it behind an authenticated HTTPS reverse proxy you trust. Read the [installation guide](docs/INSTALL.md#reverse-proxy-and-https) and the [security model](#privacy-and-security-model) before making it public.
 
@@ -265,7 +265,7 @@ The AI companion is a separate, opt-in service. It is hidden and inactive unless
 
 OneGate stays the app-wide 2FA boundary and injects `x-onegate-secret`. A second local AI account protects inference only. The OpenCode key never reaches the browser.
 
-Setup and threat model: **[docs/AI_ASSIST.md](docs/AI_ASSIST.md)**. The optional AI and validator images are built by the `ai` profile in `compose.yaml`; only the static Workbench image is published to GHCR by the main release workflow.
+Setup and threat model: **[docs/AI_ASSIST.md](docs/AI_ASSIST.md)**. The optional AI companion and all five HAProxy validators are published to GHCR and pulled by the `ai` profile in `compose.yaml`.
 
 ### 100-version local history
 
@@ -379,17 +379,22 @@ docker compose up -d --force-recreate
 curl -s http://localhost:8004/version.json | python3 -m json.tool
 ```
 
-If the first pull fails with an authentication error, the GHCR package is still private. Make it public once in **GitHub → Packages → haproxy-gui → Package settings → Change visibility → Public**, or authenticate the host with `docker login ghcr.io`.
+With the `ai` profile enabled, also run `docker compose --profile ai pull` before recreating.
+
+If the first pull fails with an authentication error, the GHCR package is still private. Make each package public once under **GitHub → Packages → Package settings → Change visibility → Public** (`haproxy-gui`, `haproxy-gui-ai`, `haproxy-gui-validator`), or authenticate the host with `docker login ghcr.io`.
 
 ### Optional AI assist
 
 ```bash
 cp .env.example .env
 ./scripts/ai-setup-docker.sh
-docker compose --profile ai up -d --build --force-recreate
+docker compose --profile ai pull
+docker compose --profile ai up -d --force-recreate
 ```
 
-The setup script reuses the running **`haproxy-workbench-ai`** container or built image when available, then falls back to a disposable Node container. It does not use the static `haproxy-workbench`/`haproxy-gui` container, which has no Node. No npm or host Node is required.
+`docker compose pull` without a profile only pulls the static Workbench image. The AI companion and validators are in the `ai` profile, so use `docker compose --profile ai pull`. To build them locally instead, replace the pull with `docker compose --profile ai up -d --build --force-recreate`.
+
+The setup script reuses the running **`haproxy-workbench-ai`** container, the built AI image, or the published AI image when available, then falls back to a disposable Node container. It does not use the static `haproxy-workbench`/`haproxy-gui` container, which has no Node. No npm or host Node is required.
 
 OneGate routes `/api/*` to `127.0.0.1:8787` and injects `x-onegate-secret` after 2FA. The AI UI stays hidden until the companion is enabled and reachable. The OpenCode key and local AI password remain server-side.
 
@@ -402,6 +407,18 @@ ghcr.io/rogerbergling/haproxy-gui:latest
 ghcr.io/rogerbergling/haproxy-gui:main
 ghcr.io/rogerbergling/haproxy-gui:sha-<commit>
 ghcr.io/rogerbergling/haproxy-gui:v<tag>     # when a version tag is pushed
+
+ghcr.io/rogerbergling/haproxy-gui-ai:latest
+ghcr.io/rogerbergling/haproxy-gui-ai:main
+ghcr.io/rogerbergling/haproxy-gui-ai:sha-<commit>
+ghcr.io/rogerbergling/haproxy-gui-ai:v<tag>  # when a version tag is pushed
+
+ghcr.io/rogerbergling/haproxy-gui-validator:2.8
+ghcr.io/rogerbergling/haproxy-gui-validator:3.0
+ghcr.io/rogerbergling/haproxy-gui-validator:3.2
+ghcr.io/rogerbergling/haproxy-gui-validator:3.4
+ghcr.io/rogerbergling/haproxy-gui-validator:3.5
+ghcr.io/rogerbergling/haproxy-gui-validator:<version>-sha-<commit>
 ```
 
 `latest` moves when `main` is published. Pin a commit tag or digest for production:
@@ -453,7 +470,7 @@ Open the site through the server, not as a `file://` URL, because ES modules and
 
 - Configurations and up to 100 snapshots live in **browser `localStorage`**, not in the container. Export the current `.cfg` and **History → Export history** before upgrades or browser cleanup.
 - `localStorage` is scoped to the exact scheme, hostname and port. Changing the URL creates a different storage area; old data is not deleted but will not appear.
-- Update with `docker compose pull && docker compose up -d --force-recreate`, then check `/version.json`.
+- Update with `docker compose pull && docker compose up -d --force-recreate`, then check `/version.json`. With the `ai` profile enabled, run `docker compose --profile ai pull` first.
 - Remove with `docker compose down`; there are no server-side volumes or databases to delete. Clear browser data separately.
 
 See [install, backup and restore](docs/INSTALL.md#backup-and-restore) and [uninstall](docs/INSTALL.md#uninstall) for the full procedure.
@@ -590,6 +607,17 @@ SECURITY.md                    # threat model and private vulnerability reportin
 ghcr.io/rogerbergling/haproxy-gui:latest
 ghcr.io/rogerbergling/haproxy-gui:sha-<commit>
 ghcr.io/rogerbergling/haproxy-gui:v<tag>        # when a tag is pushed
+
+ghcr.io/rogerbergling/haproxy-gui-ai:latest
+ghcr.io/rogerbergling/haproxy-gui-ai:sha-<commit>
+ghcr.io/rogerbergling/haproxy-gui-ai:v<tag>     # when a tag is pushed
+
+ghcr.io/rogerbergling/haproxy-gui-validator:2.8
+ghcr.io/rogerbergling/haproxy-gui-validator:3.0
+ghcr.io/rogerbergling/haproxy-gui-validator:3.2
+ghcr.io/rogerbergling/haproxy-gui-validator:3.4
+ghcr.io/rogerbergling/haproxy-gui-validator:3.5
+ghcr.io/rogerbergling/haproxy-gui-validator:<version>-sha-<commit>
 ```
 
 `main` pushes update `latest`; tags add version tags. Provenance and SBOM attestations are enabled. The first published package may need its visibility changed to Public in GitHub package settings.

@@ -142,10 +142,13 @@ AI is a separate, opt-in profile. It does not run in the static Workbench contai
 ```bash
 cp .env.example .env
 ./scripts/ai-setup-docker.sh
-docker compose --profile ai up -d --build --force-recreate
+docker compose --profile ai pull
+docker compose --profile ai up -d --force-recreate
 ```
 
-The setup script reuses the running `haproxy-workbench-ai` container or the built image when available, then falls back to a disposable Node container. The static `haproxy-workbench`/`haproxy-gui` container has no Node, so do not run `docker exec ... node` against it. No npm or host Node is needed.
+`docker compose pull` without a profile only pulls the static Workbench image. The AI companion and validators are in the `ai` profile, so use `docker compose --profile ai pull`. To build them locally instead, replace the pull with `docker compose --profile ai up -d --build --force-recreate`.
+
+The setup script reuses the running `haproxy-workbench-ai` container, the built AI image or the published AI image when available, then falls back to a disposable Node container. The static `haproxy-workbench`/`haproxy-gui` container has no Node, so do not run `docker exec ... node` against it. No npm or host Node is needed.
 
 The profile adds:
 
@@ -156,7 +159,7 @@ The profile adds:
 - consent-gated full-config review, secret redaction and a hard block on private keys
 - AI Q&A, analyzer-assisted verification and real `haproxy -c` validation
 
-The AI and validator images are built locally by the AI Compose file; the main release workflow publishes only the static Workbench image.
+The AI companion and validator images are published to GHCR and pulled by the `ai` profile. The default static deployment never pulls or starts them.
 
 OneGate must route `/api/*` to the AI companion, route the rest to the static app, enforce 2FA and inject the shared secret after stripping client-supplied copies.
 
@@ -173,6 +176,18 @@ ghcr.io/rogerbergling/haproxy-gui:latest
 ghcr.io/rogerbergling/haproxy-gui:main
 ghcr.io/rogerbergling/haproxy-gui:sha-<commit>
 ghcr.io/rogerbergling/haproxy-gui:v<tag>     # when a version tag is pushed
+
+ghcr.io/rogerbergling/haproxy-gui-ai:latest
+ghcr.io/rogerbergling/haproxy-gui-ai:main
+ghcr.io/rogerbergling/haproxy-gui-ai:sha-<commit>
+ghcr.io/rogerbergling/haproxy-gui-ai:v<tag>  # when a version tag is pushed
+
+ghcr.io/rogerbergling/haproxy-gui-validator:2.8
+ghcr.io/rogerbergling/haproxy-gui-validator:3.0
+ghcr.io/rogerbergling/haproxy-gui-validator:3.2
+ghcr.io/rogerbergling/haproxy-gui-validator:3.4
+ghcr.io/rogerbergling/haproxy-gui-validator:3.5
+ghcr.io/rogerbergling/haproxy-gui-validator:<version>-sha-<commit>
 ```
 
 `latest` moves when `main` is published. For production, pin a commit tag or an image digest.
@@ -208,6 +223,13 @@ docker compose up -d --force-recreate
 curl -s http://localhost:8004/version.json | python3 -m json.tool
 ```
 
+If the optional AI profile is enabled, pull its images too:
+
+```bash
+docker compose --profile ai pull
+docker compose --profile ai up -d --force-recreate
+```
+
 Keep Watchtower and other Docker-socket auto-updaters out of this deployment. The app is stateless and updates are a reviewed pull/recreate.
 
 ### Roll back
@@ -220,7 +242,7 @@ docker compose up -d --force-recreate
 
 Browser data is versioned with `v1` storage keys. Back up anything important before changing versions.
 
-If the first pull fails with an authentication error, the GHCR package may still be private. Make it public under **GitHub → Packages → haproxy-gui → Package settings**, or authenticate the host with `docker login ghcr.io`.
+If the first pull fails with an authentication error, the GHCR package may still be private. Make each package public under **GitHub → Packages → Package settings** (`haproxy-gui`, `haproxy-gui-ai`, `haproxy-gui-validator`), or authenticate the host with `docker login ghcr.io`.
 
 ---
 

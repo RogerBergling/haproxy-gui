@@ -5,7 +5,8 @@
 #
 # No Node or npm is required on the host. The script prefers the running
 # haproxy-workbench-ai container, then a built haproxy-workbench-ai:local image,
-# then a disposable node:24-alpine container. It writes .env with mode 0600.
+# then the published ghcr.io/rogerbergling/haproxy-gui-ai:latest image, then a
+# disposable node:24-alpine container. It writes .env with mode 0600.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -15,6 +16,7 @@ ENV_FILE="${AI_ENV_FILE:-.env}"
 EXAMPLE_FILE=".env.example"
 CONTAINER="${AI_SETUP_CONTAINER:-haproxy-workbench-ai}"
 IMAGE="${AI_SETUP_IMAGE:-haproxy-workbench-ai:local}"
+PUBLISHED_IMAGE="${AI_SETUP_PUBLISHED_IMAGE:-ghcr.io/rogerbergling/haproxy-gui-ai:latest}"
 NODE_IMAGE="${AI_SETUP_NODE_IMAGE:-node:24-alpine}"
 
 if ! command -v docker >/dev/null 2>&1; then
@@ -73,13 +75,17 @@ fi
 if [[ -z "$NODE_MODE" ]] && docker image inspect "$IMAGE" >/dev/null 2>&1; then
   NODE_MODE="image"
 fi
+if [[ -z "$NODE_MODE" ]] && docker image inspect "$PUBLISHED_IMAGE" >/dev/null 2>&1; then
+  IMAGE="$PUBLISHED_IMAGE"
+  NODE_MODE="image"
+fi
 if [[ -z "$NODE_MODE" ]]; then
   NODE_MODE="node"
 fi
 
 case "$NODE_MODE" in
   container) echo "Using running AI container: $CONTAINER" ;;
-  image) echo "Using built AI image: $IMAGE" ;;
+  image) echo "Using AI image: $IMAGE" ;;
   node) echo "Using disposable Node image: $NODE_IMAGE" ;;
 esac
 
@@ -200,6 +206,7 @@ echo "Set AI_PUBLIC_ORIGIN to the exact browser-facing URL, for example:"
 echo "  https://workbench.example.com"
 echo
 echo "Next:"
-echo "  docker compose --profile ai up -d --build --force-recreate"
+echo "  docker compose --profile ai pull"
+echo "  docker compose --profile ai up -d --force-recreate"
 echo
 echo "The AI host port is mapped to 127.0.0.1:8787 by default."

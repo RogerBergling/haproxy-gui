@@ -112,10 +112,11 @@ The AI-only account is generated with the Docker-only setup script:
 ```
 
 It prefers the running `haproxy-workbench-ai` container, then the built
-`haproxy-workbench-ai:local` image, then a disposable `node:24-alpine`
-container. The host needs only Docker. The script prompts for the local
-username/password, OpenCode key and OneGate shared secret, then writes
-`.env` with mode `0600`. It stores only a scrypt password hash and a
+`haproxy-workbench-ai:local` image, then the published
+`ghcr.io/rogerbergling/haproxy-gui-ai:latest` image, then a disposable
+`node:24-alpine` container. The host needs only Docker. The script prompts for
+the local username/password, OpenCode key and OneGate shared secret, then
+writes `.env` with mode `0600`. It stores only a scrypt password hash and a
 generated session secret. If you leave the OneGate secret blank and no valid
 secret exists, it generates one and prints it so you can copy it into OneGate.
 
@@ -125,7 +126,8 @@ path.
 ### Generate with Docker only (no Node on the host)
 
 The setup script automatically uses the **running `haproxy-workbench-ai`
-container** first, then the built `haproxy-workbench-ai:local` image, then a
+container** first, then the built `haproxy-workbench-ai:local` image, then the
+published `ghcr.io/rogerbergling/haproxy-gui-ai:latest` image, then a
 disposable `node:24-alpine` container.
 
 You can also run the individual commands yourself.
@@ -155,7 +157,7 @@ docker exec haproxy-workbench-ai node -e "console.log(require('node:crypto').ran
 
 The first output is `AI_SESSION_SECRET`; the second is `ONEGATE_AI_SECRET`.
 
-#### If the container is not running, use the built image
+#### If the container is not running, use the built or published image
 
 ```bash
 read -s AI_PASSWORD
@@ -171,9 +173,18 @@ docker run --rm --entrypoint node haproxy-workbench-ai:local \
   -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
 ```
 
+If you have not built the image locally, pull the published one and substitute
+`ghcr.io/rogerbergling/haproxy-gui-ai:latest` for
+`haproxy-workbench-ai:local`:
+
+```bash
+docker pull ghcr.io/rogerbergling/haproxy-gui-ai:latest
+```
+
 #### Disposable Node fallback
 
-If neither the container nor the local image exists, use `node:24-alpine`:
+If neither the container nor a local or published AI image exists, use
+`node:24-alpine`:
 
 ```bash
 read -s AI_PASSWORD
@@ -325,8 +336,24 @@ Every AI endpoint requires:
 ```bash
 cp .env.example .env
 ./scripts/ai-setup-docker.sh
-docker compose --profile ai up -d --build --force-recreate
+docker compose --profile ai pull
+docker compose --profile ai up -d --force-recreate
 ```
+
+`docker compose pull` without a profile only pulls the static Workbench image. The AI companion and all five validators are in the `ai` profile, so use `docker compose --profile ai pull`. To build them locally instead, replace the pull with `docker compose --profile ai up -d --build --force-recreate`.
+
+The profile pulls these published images by default:
+
+```text
+ghcr.io/rogerbergling/haproxy-gui-ai:latest
+ghcr.io/rogerbergling/haproxy-gui-validator:2.8
+ghcr.io/rogerbergling/haproxy-gui-validator:3.0
+ghcr.io/rogerbergling/haproxy-gui-validator:3.2
+ghcr.io/rogerbergling/haproxy-gui-validator:3.4
+ghcr.io/rogerbergling/haproxy-gui-validator:3.5
+```
+
+Pin a commit tag or digest for production; the workflow also publishes `haproxy-gui-ai:sha-<commit>` and `haproxy-gui-validator:<version>-sha-<commit>`.
 
 Then configure OneGate to route `/api/*` to `127.0.0.1:8787` and the app to
 `127.0.0.1:8004`, and ensure OneGate sends `x-onegate-secret`.

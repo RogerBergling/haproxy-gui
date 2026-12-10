@@ -144,7 +144,7 @@ def main() -> int:
     for heading in ("## OneGate contract", "## OpenCode GO", "## Consent and redaction", "## HAProxy validator", "## Environment"):
         check(heading in ai_guide, f"docs/AI_ASSIST.md is missing section: {heading}")
     check("docker compose pull" in ai_guide, "AI guide must document plain docker compose pull")
-    check("second `/api/*` route" in ai_guide, "AI guide must document the single OneGate upstream")
+    check("one upstream and one port" in ai_guide, "AI guide must document the single OneGate upstream")
     check("Workbench proxies `/api/*`" in ai_guide, "AI guide must document the Workbench /api proxy")
     env_example = read(ROOT / ".env.example")
     check("docker compose pull" in env_example, ".env.example must document plain docker compose pull")

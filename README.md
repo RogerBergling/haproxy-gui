@@ -296,9 +296,10 @@ Server / container
 Optional AI services:
 
 ```text
-Browser ── OneGate 2FA + x-onegate-secret ── Workbench
+Browser ── OneGate 2FA + x-onegate-secret ── Workbench (only OneGate upstream)
                                               ├── /       → static files
                                               └── /api/*  → AI companion
+                                                              (internal only)
                                                               ├── OpenCode GO
                                                               └── private haproxy -c validators
 ```

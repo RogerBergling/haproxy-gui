@@ -14,12 +14,14 @@ Browser
   │  OneGate 2FA
   ▼
 OneGate
-  │  single upstream: haproxy-workbench:8080
+  │  ONE upstream only:
+  │  http://haproxy-workbench:8080
   │  injects x-onegate-secret, strips client copies
   ▼
-Workbench static app
+Workbench container (the only OneGate upstream)
   ├── /            → static files
   └── /api/*       → haproxy-workbench-ai:8787
+                     (internal Docker network only)
                         │
                         ├── local AI account login + CSRF
                         ├── OpenCode GO model discovery + inference
@@ -31,6 +33,10 @@ Workbench static app
                               ├── validator-3-4  (HAProxy 3.4)
                               └── validator-3-5  (HAProxy 3.5)
 ```
+
+OneGate forwards **every request, including `/api/*`, to the Workbench on one
+port**. The `/` versus `/api/*` split happens inside the Workbench container,
+not in OneGate.
 
 There are **two gates**:
 
@@ -45,16 +51,19 @@ topology, simulator and history remain browser-only.
 OneGate is the public front door. It must:
 
 - authenticate every visitor with 2FA;
-- point at the Workbench only: `http://127.0.0.1:8004` on the host, or
-  `http://haproxy-workbench:8080` from a Docker network;
+- use exactly **one upstream and one port**: the Workbench
+  (`http://127.0.0.1:8004` on the host, or `http://haproxy-workbench:8080`
+  from a Docker network);
+- forward **all paths, including `/api/*`, to that same Workbench upstream**;
 - remove any client-supplied `x-onegate-secret` header;
 - set `x-onegate-secret: <shared secret>` only after authentication;
 - preserve `Cookie` and `Set-Cookie` so the local AI session works;
 - avoid caching `/api/*`;
 - allow at least 300 seconds for AI requests and `haproxy -c` validation.
 
-OneGate does **not** need a second `/api/*` route. The Workbench static app
-proxies `/api/*` to the AI companion on the private Docker network.
+OneGate does **not** have an `/api/*` route and does **not** know the AI
+companion address. The Workbench proxies `/api/*` to the AI companion on the
+private Docker network.
 
 The AI companion:
 

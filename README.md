@@ -1,6 +1,6 @@
-> **Live demos and hosted apps:** <https://blog.bergling.net/apps/>
-
 # HAProxy Workbench
+
+> **Live demos and hosted apps:** <https://blog.bergling.net/apps/>
 
 **Project facts (2026-12-10):** version **1.10.0** · browser SPA + Python 3 static server + optional Node AI companion · 97 JavaScript tests, 562 checks, smoke test · MIT licensed.
 
@@ -21,6 +21,43 @@ The default published container is a static file server. All parsing, analysis, 
 The optional **AI assist** service adds server-side OpenCode GO inference, deterministic analyzer review and real `haproxy -c` validation for 2.8, 3.0, 3.2, 3.4 and 3.5. It is disabled by default and requires OneGate 2FA plus a local AI-only account.
 
 > **MIT licensed. Use at your own risk.** This is an independent tool, not official HAProxy software. Generated changes are annotated with the tool name, UTC date/time and action. Always review the old/new configuration and validate with `haproxy -c -f` against the exact production binary before deployment. No warranty is provided.
+
+<img src="docs/haproxy-gui.svg" alt="HAProxy Workbench icon" width="96" height="96">
+
+[![blog.bergling.net](https://img.shields.io/badge/blog-blog.bergling.net-21759b?logo=wordpress&logoColor=white)](https://blog.bergling.net)
+
+---
+
+## Screenshots
+
+| Fix dialog (dark) | Home (light) |
+|---|---|
+| ![Health-check fix dialog in dark theme](docs/screenshots/fix-dialog.png) | ![Home in light theme](docs/screenshots/home-light.png) |
+
+The `home.png` capture in this repository shows the health-check fix dialog
+rather than the home screen, so it is labelled accordingly. `home-light.png`
+shows the 1.4.2 home page. Regenerate the dark home capture when a browser is
+available.
+
+| Workbench | Analysis |
+|---|---|
+| ![Workbench](docs/screenshots/workbench.png) | ![Analysis](docs/screenshots/analyze.png) |
+
+| Topology | Service wizard |
+|---|---|
+| ![Topology](docs/screenshots/topology.png) | ![Service wizard](docs/screenshots/services.png) |
+
+| Learning mode | Compare files |
+|---|---|
+| ![Learning mode](docs/screenshots/learning.png) | ![Compare files](docs/screenshots/compare.png) |
+
+| Warning fix with old/new config review |
+|---|
+| ![Warning fix](docs/screenshots/fix-dialog.png) |
+
+![Security model](docs/screenshots/security.png)
+
+All screenshots use the included anonymised example configurations.
 
 ---
 
@@ -96,39 +133,6 @@ docker compose up -d --force-recreate
 > **Exposing it beyond localhost?** The app has no built-in authentication or TLS. Keep it on localhost or put it behind an authenticated HTTPS reverse proxy you trust. Read the [installation guide](docs/INSTALL.md#reverse-proxy-and-https) and the [security model](#privacy-and-security-model) before making it public.
 
 Want the full feature tour first? [See what it does](#what-it-does) or jump to the [installation reference](#installation-reference), [development setup](#development) and [HAProxy versions](#haproxy-versions).
-
----
-
-## Screenshots
-
-| Fix dialog (dark) | Home (light) |
-|---|---|
-| ![Health-check fix dialog in dark theme](docs/screenshots/fix-dialog.png) | ![Home in light theme](docs/screenshots/home-light.png) |
-
-The `home.png` capture in this repository shows the health-check fix dialog
-rather than the home screen, so it is labelled accordingly. `home-light.png`
-shows the 1.4.2 home page. Regenerate the dark home capture when a browser is
-available.
-
-| Workbench | Analysis |
-|---|---|
-| ![Workbench](docs/screenshots/workbench.png) | ![Analysis](docs/screenshots/analyze.png) |
-
-| Topology | Service wizard |
-|---|---|
-| ![Topology](docs/screenshots/topology.png) | ![Service wizard](docs/screenshots/services.png) |
-
-| Learning mode | Compare files |
-|---|---|
-| ![Learning mode](docs/screenshots/learning.png) | ![Compare files](docs/screenshots/compare.png) |
-
-| Warning fix with old/new config review |
-|---|
-| ![Warning fix](docs/screenshots/fix-dialog.png) |
-
-![Security model](docs/screenshots/security.png)
-
-All screenshots use the included anonymised example configurations.
 
 ---
 

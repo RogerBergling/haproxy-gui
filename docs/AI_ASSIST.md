@@ -14,9 +14,12 @@ Browser
   │  OneGate 2FA
   ▼
 OneGate
+  │  single upstream: haproxy-workbench:8080
   │  injects x-onegate-secret, strips client copies
-  ├── /            → haproxy-workbench:8080 (static app)
-  └── /api/*    → haproxy-workbench-ai:8787
+  ▼
+Workbench static app
+  ├── /            → static files
+  └── /api/*       → haproxy-workbench-ai:8787
                         │
                         ├── local AI account login + CSRF
                         ├── OpenCode GO model discovery + inference
@@ -42,20 +45,25 @@ topology, simulator and history remain browser-only.
 OneGate is the public front door. It must:
 
 - authenticate every visitor with 2FA;
+- point at the Workbench only: `http://127.0.0.1:8004` on the host, or
+  `http://haproxy-workbench:8080` from a Docker network;
 - remove any client-supplied `x-onegate-secret` header;
 - set `x-onegate-secret: <shared secret>` only after authentication;
-- route `/api/*` to the AI companion and everything else to the static app;
-- preserve `Cookie` and `Set-Cookie` for `/api/*` so the local AI session works;
+- preserve `Cookie` and `Set-Cookie` so the local AI session works;
 - avoid caching `/api/*`;
 - allow at least 300 seconds for AI requests and `haproxy -c` validation.
+
+OneGate does **not** need a second `/api/*` route. The Workbench static app
+proxies `/api/*` to the AI companion on the private Docker network.
 
 The AI companion:
 
 - compares the header with `ONEGATE_AI_SECRET` in constant time;
 - rejects missing or wrong values;
 - never exposes the secret to the browser;
-- binds to `127.0.0.1:8787` by default;
-- should only be reachable through OneGate or the private Docker network.
+- listens on `0.0.0.0:8787` inside the private Docker network;
+- has no published host port and is reachable only through the Workbench proxy
+  or the private validator network.
 
 A bare shared secret is acceptable for this single-user deployment because
 OneGate is the only ingress. It is not a user identity system; do not expose the
@@ -73,20 +81,22 @@ AI_PUBLIC_ORIGIN=https://workbench.example.com
 No trailing slash. Use the exact browser-facing origin users open; do not put
 the OneGate upstream IP here.
 
-The upstream depends on where OneGate runs:
+The upstream is always the Workbench, never the AI companion:
 
-- **OneGate on the host:** `http://127.0.0.1:8787` (the Compose port mapping).
+- **OneGate on the host:** `http://127.0.0.1:8004` (the published Workbench port).
 - **OneGate in Docker:** attach OneGate to the `haproxy-workbench_workbench-ai`
-  network and use `http://haproxy-workbench-ai:8787`; the host port mapping can
-  be removed.
+  network and use `http://haproxy-workbench:8080`.
 - **OneGate on another host:** use an SSH tunnel, WireGuard/VPN or a private
-  reverse proxy. Do not expose port 8787 publicly.
+  reverse proxy to the Workbench port. Do not expose the AI companion.
 
-`AI_TRUST_PROXY=true` means the AI companion trusts `X-Real-IP` from its
-immediate peer for rate limiting. Keep it true only when OneGate is that peer
-and overwrites the header. There is no separate trusted-proxy CIDR setting in
-the companion; restrict reachability with loopback/private Docker networking or
-a host firewall.
+The Workbench forwards `/api/*` to `AI_UPSTREAM_URL`
+(`http://haproxy-workbench-ai:8787` by default). OneGate never needs to know
+that address.
+
+`AI_TRUST_PROXY=true` means the AI companion trusts `X-Real-IP` from the
+Workbench proxy for rate limiting. The Workbench forwards OneGate's
+`X-Real-IP` when present, otherwise it sets the immediate peer address. Keep
+the AI companion on private Docker networking; it has no published host port.
 
 ## OpenCode GO
 
@@ -355,8 +365,13 @@ ghcr.io/rogerbergling/haproxy-gui-validator:3.5
 
 Pin a commit tag or digest for production; the workflow also publishes `haproxy-gui-ai:sha-<commit>` and `haproxy-gui-validator:<version>-sha-<commit>`.
 
-Then configure OneGate to route `/api/*` to `127.0.0.1:8787` and the app to
-`127.0.0.1:8004`, and ensure OneGate sends `x-onegate-secret`.
+Point OneGate at the Workbench only:
+
+- host: `http://127.0.0.1:8004`
+- Docker network: `http://haproxy-workbench:8080`
+
+Ensure OneGate sends `x-onegate-secret`. The Workbench proxies `/api/*` to the
+AI companion internally; do not add a second OneGate route for `/api/*`.
 
 If the AI companion is not running or the secret is missing, the AI nav item and
 page remain hidden. The static Workbench continues to work normally.
@@ -366,18 +381,18 @@ page remain hidden. The static Workbench continues to work normally.
 | Variable | Default | Purpose |
 |---|---|---|
 | `AI_ENABLED` | `false` | enable the AI companion |
-| `AI_HOST` / `AI_PORT` | `0.0.0.0:8787` | companion listener |
-| `AI_HOST_PORT` | `8787` | host-side Compose port mapping; read from root `.env` or shell |
+| `AI_HOST` / `AI_PORT` | `0.0.0.0:8787` | companion listener on the private network |
+| `AI_UPSTREAM_URL` | `http://haproxy-workbench-ai:8787` | upstream used by the Workbench `/api/*` proxy |
 | `ONEGATE_AI_SECRET` | required | OneGate shared secret |
 | `ONEGATE_SECRET_HEADER` | `x-onegate-secret` | header name |
 | `AI_ONEGATE_REQUIRED` | `true` | require the OneGate secret |
 | `AI_LOCAL_USER` | required | local AI username |
-| `AI_LOCAL_PASSWORD_HASH` | required | scrypt hash generated by `./scripts/ai-setup-docker.sh` |
+| `AI_LOCAL_PASSWORD_HASH` | required | scrypt hash from `hash-password.mjs` |
 | `AI_SESSION_SECRET` | required | 32+ character session signing secret |
 | `AI_COOKIE_SECURE` | `true` | Secure session cookie |
 | `AI_SESSION_TTL_MINUTES` | `480` | AI session lifetime |
 | `AI_PUBLIC_ORIGIN` | empty | expected browser origin behind OneGate |
-| `AI_TRUST_PROXY` | `false` | trust `X-Real-IP` from OneGate/nginx |
+| `AI_TRUST_PROXY` | `false` | trust `X-Real-IP` from the Workbench proxy |
 | `AI_MAX_INPUT_BYTES` | `700000` | request body limit |
 | `AI_MAX_CONFIG_BYTES` | `600000` | config limit |
 | `AI_TIMEOUT_MS` | `180000` | OpenCode request timeout |
@@ -392,9 +407,9 @@ page remain hidden. The static Workbench continues to work normally.
 
 ## Security checklist
 
-1. Keep `AI_ENABLED=false` until OneGate routing and secret injection are tested.
+1. Keep `AI_ENABLED=false` until OneGate and secret injection are tested.
 2. Verify `x-onegate-secret` is stripped from client requests at OneGate.
-3. Keep the AI companion on loopback or a private Docker network.
+3. Keep the AI companion on a private Docker network with no published port.
 4. Never publish validators.
 5. Set `AI_PUBLIC_ORIGIN` and keep `AI_COOKIE_SECURE=true` behind TLS.
 6. Keep the OpenCode key in a secret manager or mode-`0600` `.env`.
@@ -405,18 +420,25 @@ page remain hidden. The static Workbench continues to work normally.
 
 ## Troubleshooting
 
-- **AI nav is hidden** — `/api/ai/status` returned 403/404, `AI_ENABLED` is
-  false, or the companion is not reachable through OneGate.
+- **AI nav is hidden** — `/api/ai/status` returned 403/404/502,
+  `AI_ENABLED` is false, or the companion is not reachable through the
+  Workbench proxy. Open `#/ai` to see the reason.
 - **OneGate authentication required** — OneGate did not send
-  `x-onegate-secret`, sent the wrong value, or a client header was not stripped.
-- **Local AI login fails** — regenerate the hash with
-  `./scripts/ai-setup-docker.sh` and recreate the AI container.
+  `x-onegate-secret` to the Workbench, sent the wrong value, or a client header
+  was not stripped. The Workbench proxy forwards the header to the AI companion.
+- **`502 AI companion is unavailable`** — the AI container is not running, or
+  `AI_UPSTREAM_URL` does not point at `http://haproxy-workbench-ai:8787`.
+- **`404` on `/api/ai/status`** — the Workbench image is older than the proxy
+  change. Pull the current `haproxy-gui` image and recreate the container.
+- **Local AI login fails** — regenerate the hash with the running AI container
+  and keep `AI_LOCAL_PASSWORD_HASH` in single quotes. An unquoted `$` hash is
+  mangled by Compose.
 - **No models** — the OpenCode key lacks Models → Request/Read, is a free-tier
   key, or the Console catalog is unavailable.
 - **No validator versions** — the validator services are not running or the
   `VALIDATOR_<VERSION>_URL` values are missing.
-- **OpenCode timeout** — increase `AI_TIMEOUT_MS`, OneGate's timeout and reverse
-  proxy timeout. The default is 180 seconds.
+- **OpenCode timeout** — increase `AI_TIMEOUT_MS`, OneGate's timeout and the
+  Workbench proxy timeout. The default is 180 seconds.
 - **`MissingSessionID` from OpenCode** — the inference request must include
   `x-opencode-session`; the included client does.
 - **HAProxy reports a missing certificate file** — that is an environment

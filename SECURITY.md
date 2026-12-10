@@ -84,6 +84,9 @@ AI assist is optional and disabled by default. It is a separate server-side
 companion, not part of the static app.
 
 - OneGate remains the app-wide 2FA boundary and injects `x-onegate-secret`.
+- OneGate points only at the Workbench. The Workbench proxies `/api/*` to the
+  AI companion on the private Docker network, so the AI companion has no
+  published host port.
 - The AI companion also requires a local AI-only account with a scrypt password
   hash, session cookie and CSRF token.
 - The OpenCode API key exists only server-side and never reaches the browser.

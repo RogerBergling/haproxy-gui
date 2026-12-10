@@ -144,12 +144,20 @@ def main() -> int:
     for heading in ("## OneGate contract", "## OpenCode GO", "## Consent and redaction", "## HAProxy validator", "## Environment"):
         check(heading in ai_guide, f"docs/AI_ASSIST.md is missing section: {heading}")
     check("docker compose pull" in ai_guide, "AI guide must document plain docker compose pull")
+    check("second `/api/*` route" in ai_guide, "AI guide must document the single OneGate upstream")
+    check("Workbench proxies `/api/*`" in ai_guide, "AI guide must document the Workbench /api proxy")
     env_example = read(ROOT / ".env.example")
     check("docker compose pull" in env_example, ".env.example must document plain docker compose pull")
+    check("AI_UPSTREAM_URL" in env_example, ".env.example must document the Workbench /api proxy")
+    check("AI_HOST_PORT" not in env_example, ".env.example must not expose the AI host port")
     security_policy = read(ROOT / "SECURITY.md")
     check("security/advisories/new" in security_policy, "SECURITY.md must explain private vulnerability reporting")
     check("Source allowlist limitations" in security_policy, "SECURITY.md must document source-ACL limits")
     check("AI assist" in security_policy, "SECURITY.md must document the optional AI data boundary")
+    start_source = read(ROOT / "start.py")
+    check("AI_UPSTREAM_URL" in start_source, "start.py must read the AI upstream URL")
+    check("_proxy_api" in start_source, "start.py must implement the /api/* proxy")
+    check("OneGate points at the Workbench only" in readme, "README must document the single OneGate upstream")
 
     # Local documentation links must resolve. External URLs and anchors are
     # left to the host and the Markdown renderer.
@@ -237,6 +245,9 @@ def main() -> int:
     compose = read(ROOT / "compose.yaml")
     check("ghcr.io/rogerbergling/haproxy-gui:latest" in compose, "compose must use the GHCR image")
     check("profiles:" not in compose, "compose must not hide AI services behind a profile")
+    check("AI_UPSTREAM_URL" in compose, "compose must configure the Workbench /api proxy")
+    check("8787:8787" not in compose, "compose must not publish the AI companion")
+    check("AI_HOST_PORT" not in compose, "compose must not expose the AI host port")
     check("ghcr.io/rogerbergling/haproxy-gui-ai:latest" in compose, "compose must use the published AI image")
     for version in ("2.8", "3.0", "3.2", "3.4", "3.5"):
         check(

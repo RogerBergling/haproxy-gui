@@ -43,6 +43,8 @@ services:
     environment:
       # First-visit theme: dark, light or system. A saved toggle choice wins.
       APP_THEME: ${APP_THEME:-dark}
+      # Same-origin proxy target for /api/*. OneGate points only at this app.
+      AI_UPSTREAM_URL: ${AI_UPSTREAM_URL:-http://haproxy-workbench-ai:8787}
     networks:
       - workbench-ai
     tmpfs:
@@ -59,7 +61,7 @@ services:
       start_period: 5s
 
   # Optional server-side AI companion. It stays idle unless AI_ENABLED=true.
-  # OneGate remains the public 2FA front door.
+  # It has no host port: the static Workbench proxies /api/* to it internally.
   haproxy-workbench-ai:
     build:
       context: .
@@ -73,11 +75,8 @@ services:
     environment:
       AI_HOST: 0.0.0.0
       AI_PORT: 8787
-    ports:
-      # OneGate on the host can reach this. If OneGate is containerized, attach
-      # it to the workbench-ai network and remove this host mapping.
-      # AI_HOST_PORT is Compose interpolation from the shell or root .env.
-      - "127.0.0.1:${AI_HOST_PORT:-8787}:8787"
+    expose:
+      - "8787"
     networks:
       - workbench-ai
       - validator-internal

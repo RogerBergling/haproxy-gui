@@ -2,7 +2,7 @@
 
 # HAProxy Workbench
 
-**Project facts (2026-12-10):** version **1.7.2** · browser SPA + Python 3 static server + optional Node AI companion · 95 JavaScript tests, 541 checks, smoke test · MIT licensed.
+**Project facts (2026-12-10):** version **1.8.0** · browser SPA + Python 3 static server + optional Node AI companion · 95 JavaScript tests, 551 checks, smoke test · MIT licensed.
 
 [![CI](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml)
 
@@ -264,7 +264,7 @@ The AI companion is a separate, opt-in service. It is hidden and inactive unless
 - Every Ask/Verify request requires explicit consent. Nothing runs on page load or import.
 - AI output is advisory. It never applies changes; use the existing diff, acknowledgement, local history and validation workflow.
 
-OneGate stays the app-wide 2FA boundary and injects `x-onegate-secret`. A second local AI account protects inference only. The OpenCode key never reaches the browser.
+OneGate stays the app-wide 2FA boundary and injects `x-onegate-secret`. It points only at the Workbench; the Workbench proxies `/api/*` to the AI companion. A second local AI account protects inference only. The OpenCode key never reaches the browser.
 
 Setup and threat model: **[docs/AI_ASSIST.md](docs/AI_ASSIST.md)**. The optional AI companion and all five HAProxy validators are published to GHCR and fetched by plain `docker compose pull`.
 
@@ -289,20 +289,23 @@ Browser tab
                                                                │
                                                         100 snapshots
 Server / container
-  static files + GET /version.json only
+  static files + GET /version.json
+  /api/* proxy only when AI is enabled
 ```
 
 Optional AI services:
 
 ```text
-Browser ── /api/* ── OneGate 2FA + x-onegate-secret ── AI companion
-                                                          ├── OpenCode GO
-                                                          └── private haproxy -c validators
+Browser ── OneGate 2FA + x-onegate-secret ── Workbench
+                                              ├── /       → static files
+                                              └── /api/*  → AI companion
+                                                              ├── OpenCode GO
+                                                              └── private haproxy -c validators
 ```
 
-- The default container runs a Python stdlib static file server. It has no API, no database, no write path and no configuration storage.
+- The default container runs a Python stdlib static file server. It has no database, no write path and no configuration storage. When AI is enabled, the same container proxies `/api/*` to the private AI companion.
 - Imported configs are read by the browser and serialized into `localStorage` only.
-- The only default same-origin fetch is `/version.json`, used for version, image tag, commit and build date. If it fails, the app shows `dev`.
+- Without AI, the only same-origin fetch is `/version.json`, used for version, image tag, commit and build date. If it fails, the app shows `dev`. With AI enabled, the browser also calls `/api/*` on the same origin.
 - No external fonts, CDNs, analytics, crash reporting or network calls by default.
 - Strict CSP, `frame-ancestors 'none'`, `no-referrer`, `nosniff`, COOP/CORP and no-store caching.
 - The Docker image runs as a non-root user, read-only, with all capabilities dropped and `no-new-privileges` in the included Compose file.
@@ -443,7 +446,7 @@ unset AI_PASSWORD
 
 The optional `./scripts/ai-setup-docker.sh` performs the same steps interactively and writes `.env` with mode `0600`. It reuses the running **`haproxy-workbench-ai`** container, the built AI image, or the published AI image when available, then falls back to a disposable Node container. It does not use the static `haproxy-workbench`/`haproxy-gui` container, which has no Node.
 
-OneGate routes `/api/*` to `127.0.0.1:8787` and injects `x-onegate-secret` after 2FA. The AI UI stays hidden until the companion is enabled and reachable. The OpenCode key and local AI password remain server-side.
+OneGate points at the Workbench only and injects `x-onegate-secret` after 2FA. The Workbench proxies `/api/*` to the AI companion internally, so OneGate needs a single upstream. The AI UI stays hidden until the companion is enabled and reachable. The OpenCode key and local AI password remain server-side.
 
 See **[docs/AI_ASSIST.md](docs/AI_ASSIST.md)** for the full setup, data boundary and validator model.
 

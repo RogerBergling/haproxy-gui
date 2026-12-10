@@ -32,6 +32,9 @@ test('loads AI config only when both OneGate and local login are configured', ()
 
   const missingOneGate = loadConfig({ ...baseEnv, ONEGATE_AI_SECRET: '' })
   assert.ok(missingOneGate.problems.some((problem) => /ONEGATE_AI_SECRET/.test(problem)))
+
+  const mangledHash = loadConfig({ ...baseEnv, AI_LOCAL_PASSWORD_HASH: 'scrypt$16384$8$1$$' })
+  assert.ok(mangledHash.problems.some((problem) => /AI_LOCAL_PASSWORD_HASH/.test(problem)))
 })
 
 test('rejects private key material and redacts obvious secrets', () => {

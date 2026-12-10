@@ -175,7 +175,7 @@ The static `haproxy-workbench`/`haproxy-gui` container has no Node, so do not ru
 
 The AI services add:
 
-- a Node AI companion on `127.0.0.1:8787`
+- a Node AI companion on the private Docker network, proxied by the Workbench at `/api/*`
 - private HAProxy validators for 2.8, 3.0, 3.2, 3.4 and 3.5
 - local AI login plus OneGate `x-onegate-secret`
 - OpenCode GO model discovery and server-side inference
@@ -184,7 +184,7 @@ The AI services add:
 
 The AI companion and validator images are published to GHCR and fetched by plain `docker compose pull`.
 
-OneGate must route `/api/*` to the AI companion, route the rest to the static app, enforce 2FA and inject the shared secret after stripping client-supplied copies.
+OneGate must point at the Workbench only, enforce 2FA and inject the shared secret after stripping client-supplied copies. The Workbench proxies `/api/*` to the AI companion internally; OneGate does not need a second route.
 
 AI mode sends the selected configuration to OpenCode Cloud after explicit consent. It is a deliberate change to the default browser-only privacy model. Read [AI assist / OpenCode](AI_ASSIST.md) before enabling it.
 
@@ -349,7 +349,10 @@ server {
     location / {
         proxy_pass http://127.0.0.1:8004;
         proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 300s;
+        proxy_buffering off;
     }
 }
 ```
@@ -366,7 +369,7 @@ Add Caddy authentication or another access-control layer before exposing it. Cad
 
 No WebSocket upgrade is required. The app uses hash routing, so `/` and the static assets are sufficient. Do not add caching for `version.json` or application assets.
 
-If the AI services are enabled, route `/api/*` to the AI companion on `127.0.0.1:8787`, disable proxy buffering, allow a long read timeout, and have OneGate inject `x-onegate-secret` after 2FA. Do not cache AI responses. See [AI assist / OpenCode](AI_ASSIST.md).
+If the AI services are enabled, the proxy still points only at the Workbench. The Workbench forwards `/api/*` to the AI companion internally. Allow a long read timeout and disable buffering for AI requests, and have OneGate inject `x-onegate-secret` after 2FA. Do not cache AI responses. See [AI assist / OpenCode](AI_ASSIST.md).
 
 ### Reverse proxy in Docker
 
@@ -505,6 +508,9 @@ Remove `.env`, the local AI password hash, the OneGate secret and the OpenCode k
 | Storage warning or changes disappear | Browser storage blocked or full | Export, clear old history, or use a browser profile with storage |
 | Container is unhealthy | Server failed to start or port/network problem | Run `docker logs`, inspect the health check, verify the port |
 | Reverse proxy returns 502 | Wrong upstream or container network | Use `127.0.0.1:8004` for a host proxy or the service name and port `8080` in Docker |
+| AI nav is hidden | `/api/ai/status` failed, AI is disabled, or the Workbench proxy is missing | Open `#/ai`; check `docker logs haproxy-workbench-ai` and `AI_ENABLED` |
+| `502 AI companion is unavailable` | AI container is not running or `AI_UPSTREAM_URL` is wrong | Run `docker compose ps`, check `AI_UPSTREAM_URL`, recreate the Workbench |
+| OneGate returns 403 on `/api/*` | `x-onegate-secret` is missing or wrong | Inject the header at OneGate; point OneGate only at the Workbench |
 | `exec format error` | Image architecture does not match the host | Use the multi-arch image and check the platform |
 | HAProxy rejects generated config | This tool is not `haproxy -c` | Validate with the exact HAProxy binary and branch |
 | Source allowlist is blocked in the wizard | Loopback/bridge placement or `/0` catch-all | Use an entry-frontend ACL instead; never use `/0` for default-deny |

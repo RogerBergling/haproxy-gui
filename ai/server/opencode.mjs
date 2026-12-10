@@ -10,7 +10,7 @@ export class AiError extends Error {
 }
 
 const SUPPORTED_PROTOCOLS = ['chat-completions', 'responses', 'messages', 'generate-content']
-const USER_AGENT = 'haproxy-workbench/1.7.2'
+const USER_AGENT = 'haproxy-workbench/1.8.0'
 
 let modelsCache = null
 

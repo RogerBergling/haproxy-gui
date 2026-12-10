@@ -67,8 +67,8 @@ export function loadConfig(env = process.env) {
   if (config.enabled) {
     if (!config.localUser) problems.push('AI_LOCAL_USER is required.')
     if (!config.localPasswordHash) problems.push('AI_LOCAL_PASSWORD_HASH is required.')
-    else if (!config.localPasswordHash.startsWith('scrypt$')) {
-      problems.push('AI_LOCAL_PASSWORD_HASH must use the scrypt$ format.')
+    else if (!/^scrypt\$\d+\$\d+\$\d+\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+$/.test(config.localPasswordHash)) {
+      problems.push('AI_LOCAL_PASSWORD_HASH must be a complete scrypt hash; keep it single-quoted in .env.')
     }
     if (!config.sessionSecret || config.sessionSecret.length < 32) {
       problems.push('AI_SESSION_SECRET must be at least 32 characters.')

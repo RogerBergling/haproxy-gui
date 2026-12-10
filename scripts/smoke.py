@@ -8,12 +8,15 @@ checks security headers and route behaviour, then stops the server.
 from __future__ import annotations
 
 import contextlib
+import http.server
 import json
+import os
 import shutil
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -29,13 +32,49 @@ def free_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def request(url: str, method: str = "GET") -> tuple[int, dict[str, str], bytes]:
-    req = urllib.request.Request(url, method=method)
+def request(
+    url: str,
+    method: str = "GET",
+    headers: dict[str, str] | None = None,
+    data: bytes | None = None,
+) -> tuple[int, dict[str, str], bytes]:
+    req = urllib.request.Request(url, method=method, headers=headers or {}, data=data)
     try:
         with OPENER.open(req, timeout=3) as response:
             return response.status, dict(response.headers), response.read()
     except urllib.error.HTTPError as error:
         return error.code, dict(error.headers), error.read()
+
+
+class FakeAiHandler(http.server.BaseHTTPRequestHandler):
+    """Tiny upstream that proves the static /api/* proxy forwards requests."""
+
+    def do_GET(self) -> None:  # noqa: N802 (stdlib naming)
+        self._reply()
+
+    def do_POST(self) -> None:  # noqa: N802 (stdlib naming)
+        self._reply()
+
+    def _reply(self) -> None:
+        length = int(self.headers.get("Content-Length", "0") or "0")
+        body = self.rfile.read(length) if length else b""
+        payload = json.dumps({
+            "method": self.command,
+            "path": self.path,
+            "secret": self.headers.get("x-onegate-secret"),
+            "realIp": self.headers.get("x-real-ip"),
+            "body": body.decode("utf-8", "replace"),
+        }).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self.send_header("Set-Cookie", "__Host-ai-smoke=1; Path=/; Secure; HttpOnly; SameSite=Strict")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(payload)
+
+    def log_message(self, *args) -> None:
+        pass
 
 
 def main() -> int:
@@ -59,6 +98,12 @@ def main() -> int:
         with contextlib.suppress(OSError):
             escape_dir.rmdir()
 
+    fake_ai = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeAiHandler)
+    fake_ai_thread = threading.Thread(target=fake_ai.serve_forever, daemon=True)
+    fake_ai_thread.start()
+    env = os.environ.copy()
+    env["AI_UPSTREAM_URL"] = f"http://127.0.0.1:{fake_ai.server_port}"
+
     process = subprocess.Popen(
         [
             sys.executable,
@@ -68,6 +113,7 @@ def main() -> int:
             "--no-browser",
         ],
         cwd=ROOT,
+        env=env,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
     )
@@ -145,6 +191,42 @@ def main() -> int:
         status, _, _ = request(f"{base}/", method="HEAD")
         check(status == 200, "HEAD / should return 200")
 
+        status, headers, raw = request(
+            f"{base}/api/smoke?x=1",
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "x-onegate-secret": "smoke-secret",
+            },
+            data=b'{"hello":"world"}',
+        )
+        check(status == 200, "POST /api/* should be proxied to the AI companion")
+        if status == 200:
+            try:
+                data = json.loads(raw)
+            except json.JSONDecodeError:
+                data = {}
+            check(data.get("method") == "POST", "proxy should forward the request method")
+            check(data.get("path") == "/api/smoke?x=1", "proxy should forward path and query")
+            check(data.get("secret") == "smoke-secret", "proxy should forward x-onegate-secret")
+            check(data.get("realIp") == "127.0.0.1", "proxy should set X-Real-IP")
+            check(data.get("body") == '{"hello":"world"}', "proxy should forward the request body")
+        check(
+            "__Host-ai-smoke=1" in headers.get("Set-Cookie", ""),
+            "proxy should forward Set-Cookie",
+        )
+
+        fake_ai.shutdown()
+        fake_ai.server_close()
+        fake_ai = None
+        status, _, _ = request(
+            f"{base}/api/smoke",
+            method="POST",
+            headers={"Content-Type": "application/json"},
+            data=b"{}",
+        )
+        check(status == 502, "proxy should return 502 when the AI companion is unreachable")
+
         if symlinks_ready:
             status, _, body = request(f"{base}/__smoke_escape__/")
             check(status == 404, "directory-index symlink must not escape public/")
@@ -178,6 +260,9 @@ def main() -> int:
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait(timeout=5)
+        if fake_ai is not None:
+            fake_ai.shutdown()
+            fake_ai.server_close()
         with contextlib.suppress(OSError):
             escape_file.unlink()
         with contextlib.suppress(OSError):

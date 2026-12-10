@@ -15,7 +15,9 @@ from __future__ import annotations
 import argparse
 import contextlib
 import functools
+import http.client
 import http.server
+import json
 import os
 import socket
 import sys
@@ -43,6 +45,37 @@ APP_THEME = _theme_default()
 THEME_JS = f'window.__APP_THEME__ = "{APP_THEME}";\n'
 
 NO_CACHE = "no-store, no-cache, must-revalidate, max-age=0"
+
+PROXY_BODY_LIMIT = 1_000_000
+PROXY_TIMEOUT_SECONDS = 300
+HOP_BY_HOP_HEADERS = frozenset({
+    "connection",
+    "keep-alive",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "te",
+    "trailer",
+    "trailers",
+    "transfer-encoding",
+    "upgrade",
+})
+
+
+def _ai_upstream() -> urllib.parse.SplitResult | None:
+    """Parse the private AI companion URL used by the same-origin /api proxy."""
+    raw = os.environ.get("AI_UPSTREAM_URL", "").strip()
+    if not raw:
+        return None
+    try:
+        parsed = urllib.parse.urlsplit(raw)
+    except ValueError:
+        return None
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return None
+    return parsed
+
+
+AI_UPSTREAM = _ai_upstream()
 
 # Keep these in sync with the headers documented on the in-app security page.
 SECURITY_HEADERS = {
@@ -211,7 +244,106 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             with contextlib.suppress(BrokenPipeError, ConnectionResetError):
                 self.wfile.write(body)
 
+    def _is_api_request(self) -> bool:
+        path = self.path.split("?", 1)[0].split("#", 1)[0]
+        return path == "/api" or path.startswith("/api/")
+
+    def _send_json_error(self, status: int, message: str, code: str) -> None:
+        body = json.dumps({"error": message, "code": code}).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            with contextlib.suppress(BrokenPipeError, ConnectionResetError):
+                self.wfile.write(body)
+
+    def _proxy_api(self) -> None:
+        """Forward /api/* to the private AI companion from the same origin.
+
+        OneGate only needs one upstream: this static Workbench. It injects
+        x-onegate-secret into the request; this proxy preserves it so the AI
+        companion can verify the OneGate boundary.
+        """
+        if AI_UPSTREAM is None:
+            self._send_json_error(503, "AI companion is not configured.", "ai_unconfigured")
+            return
+
+        length_header = self.headers.get("Content-Length")
+        if length_header is None and self.command in ("POST", "PUT", "PATCH"):
+            self._send_json_error(411, "Content-Length is required.", "length_required")
+            return
+        try:
+            length = int(length_header) if length_header is not None else 0
+        except (TypeError, ValueError):
+            self._send_json_error(400, "Invalid Content-Length.", "invalid_length")
+            return
+        if length < 0 or length > PROXY_BODY_LIMIT:
+            self._send_json_error(413, "Request body is too large.", "too_large")
+            return
+
+        body = self.rfile.read(length) if length else None
+        headers: dict[str, str] = {}
+        for name, value in self.headers.items():
+            lower = name.lower()
+            if lower in HOP_BY_HOP_HEADERS or lower in {"content-length", "host"}:
+                continue
+            headers[name] = value
+        headers["Host"] = self.headers.get("Host", AI_UPSTREAM.netloc)
+        if not any(name.lower() == "x-real-ip" for name in headers):
+            headers["X-Real-IP"] = self.client_address[0]
+        forwarded_for = self.headers.get("X-Forwarded-For")
+        headers["X-Forwarded-For"] = (
+            f"{forwarded_for}, {self.client_address[0]}"
+            if forwarded_for
+            else self.client_address[0]
+        )
+        if body is not None:
+            headers["Content-Length"] = str(len(body))
+        elif self.command in ("POST", "PUT", "PATCH"):
+            headers["Content-Length"] = "0"
+        headers["Connection"] = "close"
+
+        path = self.path if self.path.startswith("/") else f"/{self.path}"
+        connection_class = (
+            http.client.HTTPSConnection
+            if AI_UPSTREAM.scheme == "https"
+            else http.client.HTTPConnection
+        )
+        connection = connection_class(
+            AI_UPSTREAM.hostname,
+            AI_UPSTREAM.port,
+            timeout=PROXY_TIMEOUT_SECONDS,
+        )
+        try:
+            connection.request(self.command, path, body=body, headers=headers)
+            response = connection.getresponse()
+            response_body = response.read()
+        except (TimeoutError, socket.timeout):
+            self._send_json_error(504, "AI companion timed out.", "ai_timeout")
+            return
+        except (OSError, http.client.HTTPException):
+            self._send_json_error(502, "AI companion is unavailable.", "ai_unreachable")
+            return
+        finally:
+            connection.close()
+
+        self.send_response(response.status, response.reason)
+        for name, value in response.getheaders():
+            lower = name.lower()
+            if lower in HOP_BY_HOP_HEADERS or lower in {"content-length", "transfer-encoding"}:
+                continue
+            self.send_header(name, value)
+        self.send_header("Content-Length", str(len(response_body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            with contextlib.suppress(BrokenPipeError, ConnectionResetError):
+                self.wfile.write(response_body)
+
     def do_GET(self) -> None:  # noqa: N802 (stdlib naming)
+        if self._is_api_request():
+            self._proxy_api()
+            return
         if self.path.split("?", 1)[0].split("#", 1)[0] == "/theme.js":
             self._serve_theme()
             return
@@ -219,11 +351,46 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_HEAD(self) -> None:  # noqa: N802 (stdlib naming)
+        if self._is_api_request():
+            self._proxy_api()
+            return
         if self.path.split("?", 1)[0].split("#", 1)[0] == "/theme.js":
             self._serve_theme()
             return
         self._resolve_route()
         super().do_HEAD()
+
+    def do_POST(self) -> None:  # noqa: N802 (stdlib naming)
+        if self._is_api_request():
+            self._proxy_api()
+            return
+        self.send_error(405, "Method not allowed")
+
+    def do_PUT(self) -> None:  # noqa: N802 (stdlib naming)
+        if self._is_api_request():
+            self._proxy_api()
+            return
+        self.send_error(405, "Method not allowed")
+
+    def do_PATCH(self) -> None:  # noqa: N802 (stdlib naming)
+        if self._is_api_request():
+            self._proxy_api()
+            return
+        self.send_error(405, "Method not allowed")
+
+    def do_DELETE(self) -> None:  # noqa: N802 (stdlib naming)
+        if self._is_api_request():
+            self._proxy_api()
+            return
+        self.send_error(405, "Method not allowed")
+
+    def do_OPTIONS(self) -> None:  # noqa: N802 (stdlib naming)
+        if self._is_api_request():
+            self._proxy_api()
+            return
+        self.send_response(204)
+        self.send_header("Allow", "GET, HEAD")
+        self.end_headers()
 
     def log_message(self, fmt: str, *args) -> None:
         message = fmt % args
@@ -281,6 +448,10 @@ def main() -> int:
     print("  -----------------")
     print(f"  Serving : {WEB_ROOT}")
     print(f"  Open    : {url}")
+    if AI_UPSTREAM:
+        print(f"  AI proxy: {AI_UPSTREAM.scheme}://{AI_UPSTREAM.netloc}/api/*")
+    else:
+        print("  AI proxy: disabled")
     print("  Privacy : all configuration data stays in your browser")
     print("  Stop    : Ctrl+C")
     print()

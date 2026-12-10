@@ -209,4 +209,5 @@ echo "Next:"
 echo "  docker compose pull"
 echo "  docker compose up -d --force-recreate"
 echo
-echo "The AI host port is mapped to 127.0.0.1:8787 by default."
+echo "Point OneGate at the Workbench only: http://127.0.0.1:8004"
+echo "The Workbench proxies /api/* to haproxy-workbench-ai:8787 internally."

@@ -105,13 +105,13 @@ The key exists only in the AI container environment or secret manager.
 
 ## Local AI account
 
-The AI-only account is generated with the Docker-only setup script:
+The AI-only account can be created manually with the running AI container (commands below) or with the optional Docker-only setup script:
 
 ```bash
 ./scripts/ai-setup-docker.sh
 ```
 
-It prefers the running `haproxy-workbench-ai` container, then the built
+The script prefers the running `haproxy-workbench-ai` container, then the built
 `haproxy-workbench-ai:local` image, then the published
 `ghcr.io/rogerbergling/haproxy-gui-ai:latest` image, then a disposable
 `node:24-alpine` container. The host needs only Docker. The script prompts for

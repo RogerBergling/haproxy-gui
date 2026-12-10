@@ -2,7 +2,7 @@
 
 # HAProxy Workbench
 
-**Project facts (2026-12-10):** version **1.7.2** · browser SPA + Python 3 static server + optional Node AI companion · 95 JavaScript tests, 540 checks, smoke test · MIT licensed.
+**Project facts (2026-12-10):** version **1.7.2** · browser SPA + Python 3 static server + optional Node AI companion · 95 JavaScript tests, 541 checks, smoke test · MIT licensed.
 
 [![CI](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml)
 
@@ -387,16 +387,61 @@ If the first pull fails with an authentication error, the GHCR package is still 
 
 ### Optional AI assist
 
+Start the services first. The AI companion container includes Node, so you can create the AI-only credentials with `docker exec`; no host Node, npm, or setup script is required.
+
 ```bash
 cp .env.example .env
-./scripts/ai-setup-docker.sh
 docker compose pull
+docker compose up -d
+```
+
+Generate the scrypt password hash:
+
+```bash
+read -s AI_PASSWORD
+printf '%s' "$AI_PASSWORD" | docker exec -i haproxy-workbench-ai node ai/server/hash-password.mjs
+unset AI_PASSWORD
+```
+
+Generate the session secret and the OneGate shared secret:
+
+```bash
+docker exec haproxy-workbench-ai node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+docker exec haproxy-workbench-ai node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
+The first output is `AI_SESSION_SECRET`; the second is `ONEGATE_AI_SECRET`.
+
+Put the results in `.env`. Keep the scrypt hash in single quotes so Compose does not treat `$` as a variable:
+
+```dotenv
+AI_ENABLED=true
+AI_LOCAL_USER=admin
+AI_LOCAL_PASSWORD_HASH='scrypt$...'
+AI_SESSION_SECRET=...
+ONEGATE_AI_SECRET=...
+OPENCODE_API_KEY=oc_sk_...
+AI_PUBLIC_ORIGIN=https://haproxy-workbench.og.bergling.net
+```
+
+Then recreate the AI container:
+
+```bash
 docker compose up -d --force-recreate
+```
+
+If `haproxy-workbench-ai` is not running, use the published image instead:
+
+```bash
+read -s AI_PASSWORD
+printf '%s' "$AI_PASSWORD" | docker run --rm -i --entrypoint node \
+  ghcr.io/rogerbergling/haproxy-gui-ai:latest ai/server/hash-password.mjs
+unset AI_PASSWORD
 ```
 
 `docker compose pull` fetches the static, AI and validator images. `docker compose up -d` starts all services; the AI companion stays idle until `AI_ENABLED=true`. For static-only, use `docker compose up -d haproxy-workbench`. To build the AI/validator images locally instead of pulling, use `docker compose up -d --build`.
 
-The setup script reuses the running **`haproxy-workbench-ai`** container, the built AI image, or the published AI image when available, then falls back to a disposable Node container. It does not use the static `haproxy-workbench`/`haproxy-gui` container, which has no Node. No npm or host Node is required.
+The optional `./scripts/ai-setup-docker.sh` performs the same steps interactively and writes `.env` with mode `0600`. It reuses the running **`haproxy-workbench-ai`** container, the built AI image, or the published AI image when available, then falls back to a disposable Node container. It does not use the static `haproxy-workbench`/`haproxy-gui` container, which has no Node.
 
 OneGate routes `/api/*` to `127.0.0.1:8787` and injects `x-onegate-secret` after 2FA. The AI UI stays hidden until the companion is enabled and reachable. The OpenCode key and local AI password remain server-side.
 

@@ -142,14 +142,36 @@ AI is separate from the static Workbench container and is disabled by default.
 
 ```bash
 cp .env.example .env
-./scripts/ai-setup-docker.sh
 docker compose pull
+docker compose up -d
+```
+
+Create the local AI password hash with the running `haproxy-workbench-ai` container:
+
+```bash
+read -s AI_PASSWORD
+printf '%s' "$AI_PASSWORD" | docker exec -i haproxy-workbench-ai node ai/server/hash-password.mjs
+unset AI_PASSWORD
+```
+
+Generate `AI_SESSION_SECRET` and `ONEGATE_AI_SECRET`:
+
+```bash
+docker exec haproxy-workbench-ai node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+docker exec haproxy-workbench-ai node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
+Put the results in `.env`, keep the scrypt hash in single quotes, set `AI_ENABLED=true`, and recreate:
+
+```bash
 docker compose up -d --force-recreate
 ```
 
+The [README AI section](../README.md#optional-ai-assist) shows the complete `.env` block. The optional `./scripts/ai-setup-docker.sh` performs the same steps interactively and writes `.env` with mode `0600`.
+
 `docker compose pull` fetches the static, AI and validator images. `docker compose up -d` starts all services; the AI companion stays idle until `AI_ENABLED=true`. For static-only, use `docker compose up -d haproxy-workbench`. To build the AI/validator images locally instead of pulling, use `docker compose up -d --build`.
 
-The setup script reuses the running `haproxy-workbench-ai` container, the built AI image or the published AI image when available, then falls back to a disposable Node container. The static `haproxy-workbench`/`haproxy-gui` container has no Node, so do not run `docker exec ... node` against it. No npm or host Node is needed.
+The static `haproxy-workbench`/`haproxy-gui` container has no Node, so do not run `docker exec ... node` against it. No npm or host Node is needed.
 
 The AI services add:
 

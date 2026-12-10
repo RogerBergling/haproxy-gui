@@ -29,6 +29,7 @@ services:
     ports:
       # OneGate on the host can reach this. If OneGate is containerized, attach
       # it to the workbench-ai network and remove this host mapping.
+      # AI_HOST_PORT is Compose interpolation from the shell or root .env.
       - "127.0.0.1:${AI_HOST_PORT:-8787}:8787"
     networks:
       - workbench-ai

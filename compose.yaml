@@ -12,6 +12,12 @@ name: haproxy-workbench
 # Docker socket. Update deliberately:
 #   docker compose pull
 #   docker compose up -d --force-recreate
+#
+# Optional AI assist is a separate profile; the static app remains unchanged:
+#   cp .env.ai.example .env.ai
+#   npm run ai:setup
+#   docker compose -f compose.yaml -f compose.ai.yaml up -d --build
+# See docs/AI_ASSIST.md and .env.ai.example.
 
 services:
   haproxy-workbench:

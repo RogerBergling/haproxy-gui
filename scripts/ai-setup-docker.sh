@@ -3,9 +3,9 @@
 #
 #   ./scripts/ai-setup-docker.sh
 #
-# No Node or npm is required on the host. The script uses a disposable
-# node:24-alpine container for scrypt, session-secret and OneGate-secret
-# generation, then writes .env.ai with mode 0600.
+# No Node or npm is required on the host. The script prefers the running
+# haproxy-workbench-ai container, then a built haproxy-workbench-ai:local image,
+# then a disposable node:24-alpine container. It writes .env.ai with mode 0600.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,6 +13,8 @@ cd "$ROOT"
 
 ENV_FILE="${AI_ENV_FILE:-.env.ai}"
 EXAMPLE_FILE=".env.ai.example"
+CONTAINER="${AI_SETUP_CONTAINER:-haproxy-workbench-ai}"
+IMAGE="${AI_SETUP_IMAGE:-haproxy-workbench-ai:local}"
 NODE_IMAGE="${AI_SETUP_NODE_IMAGE:-node:24-alpine}"
 
 if ! command -v docker >/dev/null 2>&1; then
@@ -57,9 +59,37 @@ set_env() {
   chmod 600 "$file" 2>/dev/null || true
 }
 
+NODE_MODE=""
+if docker inspect "$CONTAINER" >/dev/null 2>&1; then
+  running="$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || true)"
+  if [[ "$running" == "true" ]]; then
+    NODE_MODE="container"
+  fi
+fi
+if [[ -z "$NODE_MODE" ]] && docker image inspect "$IMAGE" >/dev/null 2>&1; then
+  NODE_MODE="image"
+fi
+if [[ -z "$NODE_MODE" ]]; then
+  NODE_MODE="node"
+fi
+
+case "$NODE_MODE" in
+  container) echo "Using running AI container: $CONTAINER" ;;
+  image) echo "Using built AI image: $IMAGE" ;;
+  node) echo "Using disposable Node image: $NODE_IMAGE" ;;
+esac
+
 hash_password() {
   local password="$1"
-  printf '%s' "$password" | docker run --rm -i "$NODE_IMAGE" node -e '
+  case "$NODE_MODE" in
+    container)
+      printf '%s' "$password" | docker exec -i "$CONTAINER" node ai/server/hash-password.mjs
+      ;;
+    image)
+      printf '%s' "$password" | docker run --rm -i --entrypoint node "$IMAGE" ai/server/hash-password.mjs
+      ;;
+    node)
+      printf '%s' "$password" | docker run --rm -i "$NODE_IMAGE" node -e '
 const { scryptSync, randomBytes } = require("node:crypto");
 const password = require("node:fs").readFileSync(0, "utf8").replace(/\r?\n$/, "");
 if (password.length < 8) {
@@ -72,11 +102,18 @@ const hash = scryptSync(password, salt, 64, {
 });
 console.log(`scrypt$16384$8$1$${salt.toString("base64url")}$${hash.toString("base64url")}`);
 '
+      ;;
+  esac
 }
 
 random_secret() {
   local bytes="$1"
-  docker run --rm "$NODE_IMAGE" node -e "console.log(require('node:crypto').randomBytes(${bytes}).toString('base64url'))"
+  local code="console.log(require('node:crypto').randomBytes(${bytes}).toString('base64url'))"
+  case "$NODE_MODE" in
+    container) docker exec "$CONTAINER" node -e "$code" ;;
+    image) docker run --rm --entrypoint node "$IMAGE" -e "$code" ;;
+    node) docker run --rm "$NODE_IMAGE" node -e "$code" ;;
+  esac
 }
 
 current_env() {

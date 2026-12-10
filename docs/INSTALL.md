@@ -144,6 +144,8 @@ cp .env.ai.example .env.ai
 docker compose -f compose.yaml -f compose.ai.yaml up -d --build
 ```
 
+The setup script reuses the running `haproxy-workbench-ai` container or the built image when available, then falls back to a disposable Node container. No npm or host Node is needed.
+
 The profile adds:
 
 - a Node AI companion on `127.0.0.1:8787`

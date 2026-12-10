@@ -111,20 +111,59 @@ The AI-only account is generated with the Docker-only setup script:
 ./scripts/ai-setup-docker.sh
 ```
 
-It uses disposable `node:24-alpine` containers, so the host needs only Docker.
-The script prompts for the local username/password, OpenCode key and OneGate
-shared secret, then writes `.env.ai` with mode `0600`. It stores only a scrypt
-password hash and a generated session secret. If you leave the OneGate secret
-blank and no valid secret exists, it generates one and prints it so you can copy
-it into OneGate.
+It prefers the running `haproxy-workbench-ai` container, then the built
+`haproxy-workbench-ai:local` image, then a disposable `node:24-alpine`
+container. The host needs only Docker. The script prompts for the local
+username/password, OpenCode key and OneGate shared secret, then writes
+`.env.ai` with mode `0600`. It stores only a scrypt password hash and a
+generated session secret. If you leave the OneGate secret blank and no valid
+secret exists, it generates one and prints it so you can copy it into OneGate.
 
 If Node is installed on the host, `npm run ai:setup` is an equivalent optional
 path.
 
 ### Generate with Docker only (no Node on the host)
 
-The hash format is scrypt `N=16384`, `r=8`, `p=1`, 64-byte key. Generate the
-password hash with a disposable Node container:
+The setup script automatically uses the **running `haproxy-workbench-ai`
+container** first, then the built `haproxy-workbench-ai:local` image, then a
+disposable `node:24-alpine` container.
+
+You can also run the individual commands yourself.
+
+#### Preferred: use the running AI container
+
+```bash
+read -s AI_PASSWORD
+printf '%s' "$AI_PASSWORD" | docker exec -i haproxy-workbench-ai node ai/server/hash-password.mjs
+unset AI_PASSWORD
+```
+
+```bash
+docker exec haproxy-workbench-ai node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+docker exec haproxy-workbench-ai node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
+The first output is `AI_SESSION_SECRET`; the second is `ONEGATE_AI_SECRET`.
+
+#### If the container is not running, use the built image
+
+```bash
+read -s AI_PASSWORD
+printf '%s' "$AI_PASSWORD" | docker run --rm -i \
+  --entrypoint node haproxy-workbench-ai:local ai/server/hash-password.mjs
+unset AI_PASSWORD
+```
+
+```bash
+docker run --rm --entrypoint node haproxy-workbench-ai:local \
+  -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+docker run --rm --entrypoint node haproxy-workbench-ai:local \
+  -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
+#### Disposable Node fallback
+
+If neither the container nor the local image exists, use `node:24-alpine`:
 
 ```bash
 read -s AI_PASSWORD
@@ -139,15 +178,8 @@ console.log(`scrypt$16384$8$1$${salt.toString("base64url")}$${hash.toString("bas
 unset AI_PASSWORD
 ```
 
-Generate the session secret:
-
 ```bash
 docker run --rm node:24-alpine node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
-```
-
-Generate the OneGate shared secret:
-
-```bash
 docker run --rm node:24-alpine node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
 ```
 
@@ -166,14 +198,6 @@ Protect the file:
 
 ```bash
 chmod 600 .env.ai
-```
-
-If you prefer to use the built AI image, this is equivalent:
-
-```bash
-docker build -f ai/Dockerfile -t haproxy-workbench-ai:local .
-printf '%s' "$AI_PASSWORD" | docker run --rm -i \
-  --entrypoint node haproxy-workbench-ai:local ai/server/hash-password.mjs
 ```
 
 Controls:

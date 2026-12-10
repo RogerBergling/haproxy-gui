@@ -63,7 +63,11 @@ NODE_MODE=""
 if docker inspect "$CONTAINER" >/dev/null 2>&1; then
   running="$(docker inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null || true)"
   if [[ "$running" == "true" ]]; then
-    NODE_MODE="container"
+    if docker exec "$CONTAINER" sh -c 'command -v node >/dev/null 2>&1' >/dev/null 2>&1; then
+      NODE_MODE="container"
+    else
+      echo "Container $CONTAINER is running but does not contain Node (likely the static Workbench); ignoring it."
+    fi
   fi
 fi
 if [[ -z "$NODE_MODE" ]] && docker image inspect "$IMAGE" >/dev/null 2>&1; then

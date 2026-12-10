@@ -132,6 +132,16 @@ You can also run the individual commands yourself.
 
 #### Preferred: use the running AI container
 
+The AI companion container is named **`haproxy-workbench-ai`**. Do not run these
+commands against the static `haproxy-workbench`/`haproxy-gui` container; it
+contains Python, not Node. Verify the container:
+
+```bash
+docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
+```
+
+Then:
+
 ```bash
 read -s AI_PASSWORD
 printf '%s' "$AI_PASSWORD" | docker exec -i haproxy-workbench-ai node ai/server/hash-password.mjs

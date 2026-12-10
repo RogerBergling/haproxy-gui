@@ -389,7 +389,7 @@ cp .env.ai.example .env.ai
 docker compose -f compose.yaml -f compose.ai.yaml up -d --build
 ```
 
-The setup script reuses the running AI container or built image when available, then falls back to a disposable Node container. No npm or host Node is required.
+The setup script reuses the running **`haproxy-workbench-ai`** container or built image when available, then falls back to a disposable Node container. It does not use the static `haproxy-workbench`/`haproxy-gui` container, which has no Node. No npm or host Node is required.
 
 OneGate routes `/api/*` to `127.0.0.1:8787` and injects `x-onegate-secret` after 2FA. The AI UI stays hidden until the companion is enabled and reachable. The OpenCode key and local AI password remain server-side.
 

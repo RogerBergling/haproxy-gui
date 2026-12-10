@@ -2,7 +2,7 @@
 
 # HAProxy Workbench
 
-**Project facts (2026-12-09):** version **1.7.0** · browser SPA + Python 3 static server + optional Node AI companion · 95 JavaScript tests, 533 checks, smoke test · MIT licensed.
+**Project facts (2026-12-10):** version **1.7.0** · browser SPA + Python 3 static server + optional Node AI companion · 95 JavaScript tests, 527 checks, smoke test · MIT licensed.
 
 [![CI](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml)
 
@@ -265,7 +265,7 @@ The AI companion is a separate, opt-in service. It is hidden and inactive unless
 
 OneGate stays the app-wide 2FA boundary and injects `x-onegate-secret`. A second local AI account protects inference only. The OpenCode key never reaches the browser.
 
-Setup and threat model: **[docs/AI_ASSIST.md](docs/AI_ASSIST.md)**. The optional AI and validator images are built by `compose.ai.yaml`; only the static Workbench image is published to GHCR by the main release workflow.
+Setup and threat model: **[docs/AI_ASSIST.md](docs/AI_ASSIST.md)**. The optional AI and validator images are built by the `ai` profile in `compose.yaml`; only the static Workbench image is published to GHCR by the main release workflow.
 
 ### 100-version local history
 
@@ -345,7 +345,7 @@ The complete guide covers `docker run`, image digest pinning, reverse proxies, b
 
 ### Docker Compose
 
-The repository includes a ready-to-use [`compose.yaml`](compose.yaml) that pulls the published image, publishes port **8004**, uses a read-only root filesystem and drops capabilities. It intentionally does **not** include Watchtower and does not mount the Docker socket.
+The repository includes a ready-to-use [`compose.yaml`](compose.yaml) that pulls the published image, publishes port **8004**, uses a read-only root filesystem and drops capabilities. It also defines an optional `ai` profile for the AI companion and HAProxy validators; that profile is not started by default. It intentionally does **not** include Watchtower and does not mount the Docker socket.
 
 ```bash
 curl -O https://raw.githubusercontent.com/RogerBergling/haproxy-gui/main/compose.yaml
@@ -384,9 +384,9 @@ If the first pull fails with an authentication error, the GHCR package is still 
 ### Optional AI assist
 
 ```bash
-cp .env.ai.example .env.ai
+cp .env.example .env
 ./scripts/ai-setup-docker.sh
-docker compose -f compose.yaml -f compose.ai.yaml up -d --build
+docker compose --profile ai up -d --build --force-recreate
 ```
 
 The setup script reuses the running **`haproxy-workbench-ai`** container or built image when available, then falls back to a disposable Node container. It does not use the static `haproxy-workbench`/`haproxy-gui` container, which has no Node. No npm or host Node is required.
@@ -572,8 +572,8 @@ validator/                     # private HAProxy 2.8/3.0/3.2/3.4/3.5 validator s
 docs/                          # installation, AI and operations guides plus screenshots
 scripts/                       # AI setup, verification and smoke tests
 tests/                         # Node test runner suites
-.env.ai.example                # AI companion example environment
-compose.ai.yaml                # optional AI + validator Compose profile
+.env.example                   # theme + optional AI profile environment
+compose.yaml                   # static app + optional ai profile and validators
 SECURITY.md                    # threat model and private vulnerability reporting
 .github/workflows/             # CI + multi-arch GHCR publishing
 ```

@@ -1,23 +1,23 @@
 name: haproxy-workbench
 
-# Quick start:
+# Quick start (static app only):
+#   cp .env.example .env
 #   docker compose up -d
 #   open http://localhost:8004
 #
+# Optional AI assist:
+#   ./scripts/ai-setup-docker.sh
+#   docker compose --profile ai up -d --build --force-recreate
+#
 # The image is published at ghcr.io/rogerbergling/haproxy-gui:latest.
 # Nothing is persisted in the container: configurations and history live in
-# the browser's localStorage. See the in-app Security & privacy page.
+# the browser's localStorage. See the in-app Security & privacy page and
+# docs/AI_ASSIST.md.
 #
 # This deployment intentionally does not include Watchtower or mount the
 # Docker socket. Update deliberately:
 #   docker compose pull
 #   docker compose up -d --force-recreate
-#
-# Optional AI assist is a separate profile; the static app remains unchanged:
-#   cp .env.ai.example .env.ai
-#   ./scripts/ai-setup-docker.sh
-#   docker compose -f compose.yaml -f compose.ai.yaml up -d --build
-# See docs/AI_ASSIST.md and .env.ai.example.
 
 services:
   haproxy-workbench:
@@ -47,3 +47,210 @@ services:
       timeout: 3s
       retries: 3
       start_period: 5s
+
+  # Optional server-side AI companion. It is hidden unless the "ai" profile is
+  # enabled and AI_ENABLED=true. OneGate remains the public 2FA front door.
+  haproxy-workbench-ai:
+    profiles: ["ai"]
+    build:
+      context: .
+      dockerfile: ai/Dockerfile
+    image: ${HAPROXY_WORKBENCH_AI_IMAGE:-haproxy-workbench-ai:local}
+    container_name: haproxy-workbench-ai
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      AI_HOST: 0.0.0.0
+      AI_PORT: 8787
+    ports:
+      # OneGate on the host can reach this. If OneGate is containerized, attach
+      # it to the workbench-ai network and remove this host mapping.
+      # AI_HOST_PORT is Compose interpolation from the shell or root .env.
+      - "127.0.0.1:${AI_HOST_PORT:-8787}:8787"
+    networks:
+      - workbench-ai
+      - validator-internal
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "node"
+    pids_limit: 64
+    mem_limit: 256m
+    depends_on:
+      - validator-2-8
+      - validator-3-0
+      - validator-3-2
+      - validator-3-4
+      - validator-3-5
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  validator-2-8:
+    profiles: ["ai"]
+    build:
+      context: ./validator
+      args:
+        HAPROXY_VERSION: "2.8"
+    image: haproxy-workbench-validator:2.8
+    environment:
+      VALIDATOR_VERSION: "2.8"
+      VALIDATOR_PORT: "8090"
+    networks:
+      - validator-internal
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "65534:65534"
+    pids_limit: 32
+    mem_limit: 128m
+    cpus: 0.50
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=2).read()"]
+      interval: 30s
+      timeout: 3s
+      start_period: 3s
+      retries: 3
+
+  validator-3-0:
+    profiles: ["ai"]
+    build:
+      context: ./validator
+      args:
+        HAPROXY_VERSION: "3.0"
+    image: haproxy-workbench-validator:3.0
+    environment:
+      VALIDATOR_VERSION: "3.0"
+      VALIDATOR_PORT: "8090"
+    networks:
+      - validator-internal
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "65534:65534"
+    pids_limit: 32
+    mem_limit: 128m
+    cpus: 0.50
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=2).read()"]
+      interval: 30s
+      timeout: 3s
+      start_period: 3s
+      retries: 3
+
+  validator-3-2:
+    profiles: ["ai"]
+    build:
+      context: ./validator
+      args:
+        HAPROXY_VERSION: "3.2"
+    image: haproxy-workbench-validator:3.2
+    environment:
+      VALIDATOR_VERSION: "3.2"
+      VALIDATOR_PORT: "8090"
+    networks:
+      - validator-internal
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "65534:65534"
+    pids_limit: 32
+    mem_limit: 128m
+    cpus: 0.50
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=2).read()"]
+      interval: 30s
+      timeout: 3s
+      start_period: 3s
+      retries: 3
+
+  validator-3-4:
+    profiles: ["ai"]
+    build:
+      context: ./validator
+      args:
+        HAPROXY_VERSION: "3.4"
+    image: haproxy-workbench-validator:3.4
+    environment:
+      VALIDATOR_VERSION: "3.4"
+      VALIDATOR_PORT: "8090"
+    networks:
+      - validator-internal
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "65534:65534"
+    pids_limit: 32
+    mem_limit: 128m
+    cpus: 0.50
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=2).read()"]
+      interval: 30s
+      timeout: 3s
+      start_period: 3s
+      retries: 3
+
+  validator-3-5:
+    profiles: ["ai"]
+    build:
+      context: ./validator
+      args:
+        HAPROXY_VERSION: "3.5"
+    image: haproxy-workbench-validator:3.5
+    environment:
+      VALIDATOR_VERSION: "3.5"
+      VALIDATOR_PORT: "8090"
+    networks:
+      - validator-internal
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "65534:65534"
+    pids_limit: 32
+    mem_limit: 128m
+    cpus: 0.50
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=2).read()"]
+      interval: 30s
+      timeout: 3s
+      start_period: 3s
+      retries: 3
+
+networks:
+  workbench-ai:
+  validator-internal:
+    internal: true

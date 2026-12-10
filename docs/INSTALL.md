@@ -49,6 +49,7 @@ The included [`compose.yaml`](../compose.yaml):
 - has a health check
 - does not mount the Docker socket
 - does not include Watchtower
+- defines an optional `ai` profile for the AI companion and HAProxy validators, not started by default
 
 If you already cloned the repository, run `docker compose up -d` from the repository root instead of downloading the file again.
 
@@ -139,9 +140,9 @@ For a temporary foreground session, replace `-d --name haproxy-workbench` with `
 AI is a separate, opt-in profile. It does not run in the static Workbench container and is disabled by default.
 
 ```bash
-cp .env.ai.example .env.ai
+cp .env.example .env
 ./scripts/ai-setup-docker.sh
-docker compose -f compose.yaml -f compose.ai.yaml up -d --build
+docker compose --profile ai up -d --build --force-recreate
 ```
 
 The setup script reuses the running `haproxy-workbench-ai` container or the built image when available, then falls back to a disposable Node container. The static `haproxy-workbench`/`haproxy-gui` container has no Node, so do not run `docker exec ... node` against it. No npm or host Node is needed.
@@ -440,10 +441,10 @@ Then clear browser-local data in the app via **History → Clear all local data*
 If the optional AI profile is running, bring it down with the same Compose files:
 
 ```bash
-docker compose -f compose.yaml -f compose.ai.yaml down
+docker compose --profile ai down
 ```
 
-Remove `.env.ai`, the local AI password hash, the OneGate secret and the OpenCode key if the deployment is retired or the host is compromised. There are no server-side volumes or configuration databases to delete.
+Remove `.env`, the local AI password hash, the OneGate secret and the OpenCode key if the deployment is retired or the host is compromised. There are no server-side volumes or configuration databases to delete.
 
 ---
 

@@ -5,14 +5,14 @@
 #
 # No Node or npm is required on the host. The script prefers the running
 # haproxy-workbench-ai container, then a built haproxy-workbench-ai:local image,
-# then a disposable node:24-alpine container. It writes .env.ai with mode 0600.
+# then a disposable node:24-alpine container. It writes .env with mode 0600.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-ENV_FILE="${AI_ENV_FILE:-.env.ai}"
-EXAMPLE_FILE=".env.ai.example"
+ENV_FILE="${AI_ENV_FILE:-.env}"
+EXAMPLE_FILE=".env.example"
 CONTAINER="${AI_SETUP_CONTAINER:-haproxy-workbench-ai}"
 IMAGE="${AI_SETUP_IMAGE:-haproxy-workbench-ai:local}"
 NODE_IMAGE="${AI_SETUP_NODE_IMAGE:-node:24-alpine}"
@@ -200,6 +200,6 @@ echo "Set AI_PUBLIC_ORIGIN to the exact browser-facing URL, for example:"
 echo "  https://workbench.example.com"
 echo
 echo "Next:"
-echo "  docker compose -f compose.yaml -f compose.ai.yaml up -d --build"
+echo "  docker compose --profile ai up -d --build --force-recreate"
 echo
 echo "The AI host port is mapped to 127.0.0.1:8787 by default."

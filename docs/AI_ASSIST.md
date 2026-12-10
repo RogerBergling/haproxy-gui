@@ -115,7 +115,7 @@ It prefers the running `haproxy-workbench-ai` container, then the built
 `haproxy-workbench-ai:local` image, then a disposable `node:24-alpine`
 container. The host needs only Docker. The script prompts for the local
 username/password, OpenCode key and OneGate shared secret, then writes
-`.env.ai` with mode `0600`. It stores only a scrypt password hash and a
+`.env` with mode `0600`. It stores only a scrypt password hash and a
 generated session secret. If you leave the OneGate secret blank and no valid
 secret exists, it generates one and prints it so you can copy it into OneGate.
 
@@ -193,7 +193,7 @@ docker run --rm node:24-alpine node -e "console.log(require('node:crypto').rando
 docker run --rm node:24-alpine node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
 ```
 
-Put the results in `.env.ai`:
+Put the results in `.env`:
 
 ```dotenv
 AI_LOCAL_USER=admin
@@ -207,7 +207,7 @@ the `$` characters as variable interpolation. The password itself is not stored.
 Protect the file:
 
 ```bash
-chmod 600 .env.ai
+chmod 600 .env
 ```
 
 Controls:
@@ -267,7 +267,7 @@ haproxy -c -f /tmp/.../haproxy.cfg
 ```
 
 The user chooses the version in the UI. Only versions configured in
-`.env.ai` appear in the dropdown:
+`.env` appear in the dropdown:
 
 ```dotenv
 VALIDATOR_2_8_URL=http://validator-2-8:8090
@@ -323,9 +323,9 @@ Every AI endpoint requires:
 ## Setup
 
 ```bash
-cp .env.ai.example .env.ai
+cp .env.example .env
 ./scripts/ai-setup-docker.sh
-docker compose -f compose.yaml -f compose.ai.yaml up -d --build
+docker compose --profile ai up -d --build --force-recreate
 ```
 
 Then configure OneGate to route `/api/*` to `127.0.0.1:8787` and the app to
@@ -340,6 +340,7 @@ page remain hidden. The static Workbench continues to work normally.
 |---|---|---|
 | `AI_ENABLED` | `false` | enable the AI companion |
 | `AI_HOST` / `AI_PORT` | `0.0.0.0:8787` | companion listener |
+| `AI_HOST_PORT` | `8787` | host-side Compose port mapping; read from root `.env` or shell |
 | `ONEGATE_AI_SECRET` | required | OneGate shared secret |
 | `ONEGATE_SECRET_HEADER` | `x-onegate-secret` | header name |
 | `AI_ONEGATE_REQUIRED` | `true` | require the OneGate secret |
@@ -369,7 +370,7 @@ page remain hidden. The static Workbench continues to work normally.
 3. Keep the AI companion on loopback or a private Docker network.
 4. Never publish validators.
 5. Set `AI_PUBLIC_ORIGIN` and keep `AI_COOKIE_SECURE=true` behind TLS.
-6. Keep the OpenCode key in a secret manager or mode-`0600` `.env.ai`.
+6. Keep the OpenCode key in a secret manager or mode-`0600` `.env`.
 7. Do not enable `AI_ONEGATE_REQUIRED=false` in production.
 8. Review the AI consent text and privacy policy for your users.
 9. Rotate the OneGate secret, AI password and OpenCode key after exposure.

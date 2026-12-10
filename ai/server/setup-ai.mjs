@@ -2,8 +2,8 @@ import { chmod, readFile, writeFile } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { hashPassword } from './auth.mjs'
 
-const ENV_FILE = '.env.ai'
-const EXAMPLE_FILE = '.env.ai.example'
+const ENV_FILE = '.env'
+const EXAMPLE_FILE = '.env.example'
 
 function setEnv(text, key, value) {
   const line = `${key}=${value}`
@@ -92,12 +92,12 @@ async function main() {
   }
 
   console.log('')
-  console.log('AI companion configured in .env.ai.')
+  console.log('AI companion configured in .env.')
   console.log('- Password was stored only as a scrypt hash.')
   console.log('- Session secret generated.')
   console.log('- OPENCODE_API_KEY and ONEGATE_AI_SECRET were not printed.')
   console.log('')
-  console.log('Next: docker compose -f compose.yaml -f compose.ai.yaml up -d --build')
+  console.log('Next: docker compose --profile ai up -d --build --force-recreate')
   console.log('Keep AI_COOKIE_SECURE=true behind OneGate/TLS; use false only for local HTTP.')
 }
 

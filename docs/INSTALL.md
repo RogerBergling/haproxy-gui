@@ -515,6 +515,8 @@ Remove `.env`, the local AI password hash, the OneGate secret and the OpenCode k
 | `exec format error` | Image architecture does not match the host | Use the multi-arch image and check the platform |
 | HAProxy reports `Missing LF on last line` | Config lacks a final newline; HAProxy 3.4+ treats it as truncated | Update the validator image; the current validator appends the final LF |
 | HAProxy reports missing certificate/errorfile/map files | Production files are not in the validator sandbox | Update the validator image; it stubs missing files for syntax checks and lists them in `stubbedFiles` |
+| Validators unhealthy or stopped after reboot | Validator services were missing `restart: unless-stopped`, or a slow boot exceeds the healthcheck | Update `compose.yaml`; every service now restarts unless stopped and healthchecks tolerate a slow boot |
+| Validator healthcheck fails behind proxy env | Python `urlopen` used proxy environment variables | Update `compose.yaml`; healthchecks bypass proxies |
 | HAProxy rejects generated config | This tool is not `haproxy -c` | Validate with the exact HAProxy binary and branch |
 | Source allowlist is blocked in the wizard | Loopback/bridge placement or `/0` catch-all | Use an entry-frontend ACL instead; never use `/0` for default-deny |
 | Browser warns about TLS/certificate placeholders | The config references certificate paths that do not exist yet | Replace placeholders and validate on the target host |

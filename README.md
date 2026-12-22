@@ -2,7 +2,7 @@
 
 > **Live demos and hosted apps:** <https://blog.bergling.net/apps/>
 
-**Project facts (2026-12-10):** version **1.10.0** · browser SPA + Python 3 static server + optional Node AI companion · 97 JavaScript tests, 562 checks, smoke test · MIT licensed.
+**Project facts (2026-12-22):** version **1.10.1** · browser SPA + Python 3 static server + optional Node AI companion · 97 JavaScript tests, 564 checks, smoke test · MIT licensed.
 
 [![CI](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml/badge.svg)](https://github.com/RogerBergling/haproxy-gui/actions/workflows/ci.yml)
 

@@ -255,6 +255,14 @@ def main() -> int:
             f"compose must use the published HAProxy {version} validator image",
         )
     check("read_only: true" in compose, "compose must use a read-only filesystem")
+    check(
+        compose.count("restart: unless-stopped") == 7,
+        "every Compose service must restart unless stopped",
+    )
+    check(
+        compose.count("ProxyHandler({})") == 6,
+        "all container healthchecks must bypass proxies",
+    )
     check("no-new-privileges:true" in compose, "compose must set no-new-privileges")
     check("cap_drop:" in compose, "compose must drop Linux capabilities")
     check("8004:8080" in compose, "compose must publish the documented port")

@@ -89,8 +89,20 @@ jobs:
           file: ./Dockerfile
           platforms: linux/amd64
           push: false
+          load: true
+          tags: haproxy-gui:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Scan image for vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: haproxy-gui:ci
+          format: table
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
 
   ai-companion:
     name: AI companion image builds
@@ -112,8 +124,20 @@ jobs:
           file: ./ai/Dockerfile
           platforms: linux/amd64
           push: false
+          load: true
+          tags: haproxy-gui-ai:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Scan image for vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: haproxy-gui-ai:ci
+          format: table
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
 
   haproxy-validator:
     name: HAProxy ${{ matrix.version }} validator builds
@@ -138,7 +162,20 @@ jobs:
           context: ./validator
           platforms: linux/amd64
           push: false
+          load: true
+          tags: haproxy-gui-validator:ci-${{ matrix.version }}
           build-args: |
             HAPROXY_VERSION=${{ matrix.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Scan image for vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: haproxy-gui-validator:ci-${{ matrix.version }}
+          format: table
+          vuln-type: os,library
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+

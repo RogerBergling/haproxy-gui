@@ -133,7 +133,7 @@ The AI-only account can be created manually with the running AI container (comma
 The script prefers the running `haproxy-workbench-ai` container, then the built
 `haproxy-workbench-ai:local` image, then the published
 `ghcr.io/rogerbergling/haproxy-gui-ai:latest` image, then a disposable
-`node:24-alpine` container. The host needs only Docker. The script prompts for
+`node:24-trixie-slim` container. The host needs only Docker. The script prompts for
 the local username/password, OpenCode key and OneGate shared secret, then
 writes `.env` with mode `0600`. It stores only a scrypt password hash and a
 generated session secret. If you leave the OneGate secret blank and no valid
@@ -147,7 +147,7 @@ path.
 The setup script automatically uses the **running `haproxy-workbench-ai`
 container** first, then the built `haproxy-workbench-ai:local` image, then the
 published `ghcr.io/rogerbergling/haproxy-gui-ai:latest` image, then a
-disposable `node:24-alpine` container.
+disposable `node:24-trixie-slim` container.
 
 You can also run the individual commands yourself.
 
@@ -203,11 +203,11 @@ docker pull ghcr.io/rogerbergling/haproxy-gui-ai:latest
 #### Disposable Node fallback
 
 If neither the container nor a local or published AI image exists, use
-`node:24-alpine`:
+`node:24-trixie-slim`:
 
 ```bash
 read -s AI_PASSWORD
-printf '%s' "$AI_PASSWORD" | docker run --rm -i node:24-alpine node -e '
+printf '%s' "$AI_PASSWORD" | docker run --rm -i node:24-trixie-slim node -e '
 const { scryptSync, randomBytes } = require("node:crypto");
 const password = require("node:fs").readFileSync(0, "utf8").replace(/\r?\n$/, "");
 if (password.length < 8) { console.error("Password must be at least 8 characters."); process.exit(1); }
@@ -219,8 +219,8 @@ unset AI_PASSWORD
 ```
 
 ```bash
-docker run --rm node:24-alpine node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
-docker run --rm node:24-alpine node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+docker run --rm node:24-trixie-slim node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+docker run --rm node:24-trixie-slim node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
 ```
 
 Put the results in `.env`:

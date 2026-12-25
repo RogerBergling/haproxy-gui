@@ -6,7 +6,7 @@
 # No Node or npm is required on the host. The script prefers the running
 # haproxy-workbench-ai container, then a built haproxy-workbench-ai:local image,
 # then the published ghcr.io/rogerbergling/haproxy-gui-ai:latest image, then a
-# disposable node:24-alpine container. It writes .env with mode 0600.
+# disposable node:24-trixie-slim container. It writes .env with mode 0600.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,7 +17,7 @@ EXAMPLE_FILE=".env.example"
 CONTAINER="${AI_SETUP_CONTAINER:-haproxy-workbench-ai}"
 IMAGE="${AI_SETUP_IMAGE:-haproxy-workbench-ai:local}"
 PUBLISHED_IMAGE="${AI_SETUP_PUBLISHED_IMAGE:-ghcr.io/rogerbergling/haproxy-gui-ai:latest}"
-NODE_IMAGE="${AI_SETUP_NODE_IMAGE:-node:24-alpine}"
+NODE_IMAGE="${AI_SETUP_NODE_IMAGE:-node:24-trixie-slim}"
 
 if ! command -v docker >/dev/null 2>&1; then
   echo "Docker is required." >&2

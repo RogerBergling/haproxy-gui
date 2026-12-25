@@ -3,7 +3,7 @@
 # Optional server-side AI companion. The static Workbench remains usable
 # without this container. OneGate 2FA and the x-onegate-secret header are both
 # required before the local AI account can be used.
-FROM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
+FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6
 
 ARG APP_VERSION=dev
 ARG GIT_SHA=local
@@ -27,7 +27,7 @@ ENV NODE_ENV=production \
     AI_PORT=8787
 
 USER root
-RUN apk upgrade --no-cache
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
 COPY package.json /app/package.json
 COPY ai/package.json /app/ai/package.json

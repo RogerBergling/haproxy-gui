@@ -8,7 +8,8 @@ ARG HAPROXY_VERSION=3.2
 # production certificate paths during syntax validation.
 FROM haproxy:${HAPROXY_VERSION}-alpine AS stub-cert
 USER root
-RUN apk add --no-cache openssl \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache openssl \
     && mkdir -p /out \
     && openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
          -keyout /out/stub.key -out /out/stub.crt \
@@ -36,7 +37,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # The official image ends as USER haproxy. Install the small stdlib validator
 # runtime as root, then drop privileges again.
 USER root
-RUN apk add --no-cache python3
+RUN apk upgrade --no-cache \
+    && apk add --no-cache python3
 
 COPY --from=stub-cert /out/stub.pem /usr/local/share/haproxy-workbench/stub.pem
 RUN chmod 0644 /usr/local/share/haproxy-workbench/stub.pem

@@ -94,6 +94,7 @@ jobs:
         with:
           image-ref: ghcr.io/rogerbergling/haproxy-gui@${{ steps.build.outputs.digest }}
           format: table
+          scanners: vuln
           vuln-type: os,library
           severity: HIGH,CRITICAL
           ignore-unfixed: true
@@ -171,6 +172,7 @@ jobs:
         with:
           image-ref: ghcr.io/rogerbergling/haproxy-gui-ai@${{ steps.build.outputs.digest }}
           format: table
+          scanners: vuln
           vuln-type: os,library
           severity: HIGH,CRITICAL
           ignore-unfixed: true
@@ -227,6 +229,7 @@ jobs:
         with:
           image-ref: ghcr.io/rogerbergling/haproxy-gui-validator@${{ steps.build.outputs.digest }}
           format: table
+          scanners: vuln
           vuln-type: os,library
           severity: HIGH,CRITICAL
           ignore-unfixed: true

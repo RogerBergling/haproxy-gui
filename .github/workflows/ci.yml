@@ -99,6 +99,7 @@ jobs:
         with:
           image-ref: haproxy-gui:ci
           format: table
+          scanners: vuln
           vuln-type: os,library
           severity: HIGH,CRITICAL
           ignore-unfixed: true
@@ -134,6 +135,7 @@ jobs:
         with:
           image-ref: haproxy-gui-ai:ci
           format: table
+          scanners: vuln
           vuln-type: os,library
           severity: HIGH,CRITICAL
           ignore-unfixed: true
@@ -174,6 +176,7 @@ jobs:
         with:
           image-ref: haproxy-gui-validator:ci-${{ matrix.version }}
           format: table
+          scanners: vuln
           vuln-type: os,library
           severity: HIGH,CRITICAL
           ignore-unfixed: true
